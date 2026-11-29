@@ -1,7 +1,7 @@
 import './global.css';
 import React, { useEffect } from 'react';
-import { Platform } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { Platform, View } from 'react-native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,8 @@ import CrearEventoScreen from './src/screens/CrearEventoScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import * as Notifications from 'expo-notifications';
 import { FamilySelectionProvider, useFamilySelection } from './src/context/FamilySelectionContext';
+import { COLORS, FONTS } from './src/theme';
+import { useFonts, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 
 
 const Tab = createBottomTabNavigator();
@@ -50,51 +52,67 @@ function MainTabs() {
           tabBarIcon: ({ focused, color, size }) => {
             let iconName;
 
+            // Iconos de línea también cuando la pestaña está activa (como en el prototipo)
             if (route.name === 'Datos') {
-              iconName = focused ? 'analytics' : 'analytics-outline';
+              iconName = 'analytics-outline';
             } else if (route.name === 'Calendario') {
-              iconName = focused ? 'calendar' : 'calendar-outline';
+              iconName = 'calendar-outline';
             } else if (route.name === 'Familia') {
-              iconName = focused ? 'people' : 'people-outline';
+              iconName = 'people-outline';
             } else if (route.name === 'Foro') {
-              iconName = focused ? 'chatbubbles' : 'chatbubbles-outline';
+              iconName = 'chatbubbles-outline';
             }
 
-            return <Ionicons name={iconName as any} size={size} color={color} />;
+            return <TabIcon name={iconName as any} focused={focused} size={size} color={color} />;
           },
-          tabBarActiveTintColor: '#6d83a1', // nanny-blue
-          tabBarInactiveTintColor: '#808080', // nanny-muted
+          tabBarActiveTintColor: COLORS.primary,
+          tabBarInactiveTintColor: COLORS.tabInactive,
+          // Como en el mockup: solo iconos, barra blanca sin sombra
+          tabBarShowLabel: false,
           tabBarStyle: {
-            backgroundColor: '#ffffff',
-            borderTopColor: '#e0d9c9',
-            borderTopWidth: 1,
-            height: 70,
-            paddingBottom: 10,
-            paddingTop: 10,
+            backgroundColor: COLORS.surface,
+            borderTopWidth: 0,
+            height: 84,
+            paddingTop: 14,
+            elevation: 0,
+            shadowOpacity: 0,
           },
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: '600',
-          }
+          // El contenido de cada pestaña termina en esquinas redondeadas sobre la barra blanca
+          sceneStyle: {
+            backgroundColor: COLORS.background,
+            borderBottomLeftRadius: 44,
+            borderBottomRightRadius: 44,
+            overflow: 'hidden',
+          },
         })}
         >
           <Tab.Screen
             name="Datos"
             component={HomeScreen}
-            options={isAdmin ? { title: 'Inicio', tabBarIcon: adminHomeIcon } : undefined}
+            options={isAdmin ? { title: 'Inicio', tabBarIcon: adminHomeIcon } : { tabBarLabel: 'Inicio' }}
           />
-          {!isAdmin && <Tab.Screen name="Calendario" component={CalendarioScreen} />}
           {!isAdmin && <Tab.Screen name="Familia" component={FamiliaScreen} />}
-          <Tab.Screen name="Foro" component={ForoScreen} />
+          {!isAdmin && <Tab.Screen name="Calendario" component={CalendarioScreen} />}
+          <Tab.Screen name="Foro" component={ForoScreen} options={{ tabBarLabel: 'Comunidad' }} />
         </Tab.Navigator>
   );
 }
 
 const adminHomeIcon = ({ focused, color, size }: { focused: boolean; color: string; size: number }) => (
-  <Ionicons name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'} size={size} color={color} />
+  <TabIcon name="shield-checkmark-outline" focused={focused} size={size} color={color} />
 );
 
+// Icono de pestaña: oscuro cuando está activa y gris cuando no (solo estético)
+function TabIcon({ name, color }: { name: React.ComponentProps<typeof Ionicons>['name']; focused: boolean; size: number; color: string }) {
+  return <Ionicons name={name} size={28} color={color} />;
+}
+
+// Fondo blanco detrás de las esquinas redondeadas del contenido
+const NAV_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: COLORS.surface } };
+
 export default function App() {
+  const [fontsLoaded] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
+
   useEffect(() => {
     async function configureNotifications() {
       // 1. Canal predeterminado para Android con máxima importancia y sonido
@@ -103,7 +121,7 @@ export default function App() {
           name: 'default',
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
-          lightColor: '#6d83a1',
+          lightColor: COLORS.primary,
           sound: 'default',
         }).catch(() => {});
       }
@@ -119,8 +137,13 @@ export default function App() {
     configureNotifications();
   }, []);
 
+  // Hasta que Figtree esté cargada se muestra solo el fondo, para no pintar con la fuente del sistema
+  if (!fontsLoaded) {
+    return <View style={{ flex: 1, backgroundColor: COLORS.background }} />;
+  }
+
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={NAV_THEME}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {/* Pestañas principales */}
         <Stack.Screen name="MainTabs" component={TabNavigator} />

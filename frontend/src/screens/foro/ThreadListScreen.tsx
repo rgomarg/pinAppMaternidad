@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { forumApi, type Tag, type ThreadSummary } from '../../api/forum';
 import { useFamilySelection } from '../../context/FamilySelectionContext';
 import TagChips from '../../components/foro/TagChips';
 import ThreadCard from '../../components/foro/ThreadCard';
+import ScreenBackground from '../../components/ScreenBackground';
+import HeroHeader from '../../components/HeroHeader';
+import Penguin from '../../components/Penguin';
+import { getUser } from '../../api/user';
+import { COLORS, SHADOWS } from '../../theme';
 
 const PAGE_SIZE = 20;
 
 export default function ThreadListScreen() {
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { selectedUserId, isAdmin } = useFamilySelection();
   const [tags, setTags] = useState<Tag[]>([]);
@@ -24,9 +27,22 @@ export default function ThreadListScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+
   useEffect(() => {
     forumApi.getTags().then(setTags).catch(() => setTags([]));
   }, []);
+
+  // Foto del usuario activo para el avatar de la cabecera
+  useEffect(() => {
+    if (!selectedUserId) {
+      setUserAvatarUrl(null);
+      return;
+    }
+    getUser(selectedUserId)
+      .then((user) => setUserAvatarUrl(user.avatarUrl))
+      .catch(() => setUserAvatarUrl(null));
+  }, [selectedUserId]);
 
   // Carga la primera página (al entrar, al cambiar de tag o al tirar hacia abajo)
   const loadFirstPage = useCallback(async () => {
@@ -72,32 +88,48 @@ export default function ThreadListScreen() {
 
   const openNewThread = () => {
     if (!selectedUserId) {
-      Alert.alert('Selecciona un usuario', 'Elige un usuario en la pestaña Datos para poder publicar en el foro.');
+      Alert.alert('Selecciona un usuario', 'Elige un usuario en la pestaña Inicio para poder publicar en el foro.');
       return;
     }
     navigation.navigate('NewThread');
   };
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }} className="bg-nanny-bg">
-      <View className="px-6 pb-4 pt-2">
-        <View className="mb-4 flex-row items-end justify-between">
-          <View>
-            <Text className="mb-1 text-sm font-medium text-nanny-muted">Comunidad</Text>
-            <Text className="text-3xl font-semibold text-nanny-text">Foro</Text>
-          </View>
-          {isAdmin && (
+    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <ScreenBackground />
+      <HeroHeader
+        title="Foro de Familias"
+        subtitle="Explora los temas de conversación más recientes"
+        illustration={<View style={{ marginBottom: -4 }}><Penguin variant="peek" width={130} /></View>}
+        actions={
+          <>
+            {isAdmin && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('AdminPanel')}
+                className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
+                accessibilityRole="button"
+                accessibilityLabel="Abrir panel de moderación"
+              >
+                <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.primary} />
+              </TouchableOpacity>
+            )}
+            {/* Igual que en Inicio: abre el selector de usuarios (con "Editar mi perfil") */}
             <TouchableOpacity
-              onPress={() => navigation.navigate('AdminPanel')}
-              className="flex-row items-center rounded-full bg-nanny-blue/15 px-4 py-2"
+              onPress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
               accessibilityRole="button"
-              accessibilityLabel="Abrir panel de moderación"
+              accessibilityLabel="Cambiar de usuario o editar mi perfil"
+              className="h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-nanny-placeholder"
             >
-              <Ionicons name="shield-checkmark-outline" size={16} color="#6d83a1" />
-              <Text className="ml-1 text-sm font-semibold text-nanny-blue">Moderación</Text>
+              {userAvatarUrl ? (
+                <Image source={{ uri: userAvatarUrl }} style={{ width: '100%', height: '100%' }} />
+              ) : (
+                <Ionicons name="person" size={18} color="#ffffff" />
+              )}
             </TouchableOpacity>
-          )}
-        </View>
+          </>
+        }
+      />
+      <View className="pb-2 pl-5 pt-5">
         <TagChips
           tags={tags}
           selected={tagId ? [tagId] : []}
@@ -107,7 +139,7 @@ export default function ThreadListScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#6d83a1" style={{ marginTop: 48 }} />
+        <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 48 }} />
       ) : (
         <FlatList
           data={threads}
@@ -116,10 +148,9 @@ export default function ThreadListScreen() {
             <ThreadCard
               thread={item}
               onPress={() => navigation.navigate('ThreadDetail', { threadId: item.id })}
-              onAuthorBlocked={loadFirstPage}
             />
           )}
-          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 112 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -131,24 +162,44 @@ export default function ThreadListScreen() {
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
-          ListFooterComponent={loadingMore ? <ActivityIndicator color="#6d83a1" /> : undefined}
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={COLORS.primary} /> : undefined}
           ListEmptyComponent={
-            <Text className="mt-12 text-center text-nanny-muted">
-              {error ?? (tagId ? 'No hay hilos con esta etiqueta todavía.' : 'Todavía no hay hilos. ¡Abre el primero!')}
-            </Text>
+            <View className="items-center rounded-[26px] bg-nanny-card px-6 py-8" style={SHADOWS.card}>
+              <View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-nanny-soft">
+                <Ionicons name={error ? 'cloud-offline-outline' : 'chatbox-ellipses-outline'} size={22} color={COLORS.primary} />
+              </View>
+              <Text className="text-center font-figtree-semibold text-[16px] text-nanny-text">
+                {error ? 'No se pudo cargar el foro' : 'Todavía no hay conversaciones aquí'}
+              </Text>
+              <Text className="mt-2 text-center font-figtree text-[14px] leading-[21px] text-nanny-muted">
+                {error
+                  ? 'Comprueba que el backend esté activo y vuelve a intentarlo.'
+                  : 'Sé la primera persona en compartir una duda o experiencia sobre este tema.'}
+              </Text>
+              <TouchableOpacity
+                onPress={error ? () => { setLoading(true); loadFirstPage(); } : openNewThread}
+                className="mt-5 rounded-full bg-nanny-blue px-6 py-3"
+                accessibilityRole="button"
+              >
+                <Text className="font-figtree text-[16px] text-white">{error ? 'Reintentar' : 'Iniciar conversación'}</Text>
+              </TouchableOpacity>
+            </View>
           }
         />
       )}
 
-      <TouchableOpacity
-        onPress={openNewThread}
-        style={{ position: 'absolute', right: 24, bottom: 24, elevation: 4 }}
-        className="h-14 w-14 items-center justify-center rounded-full bg-nanny-blue shadow-lg"
-        accessibilityRole="button"
-        accessibilityLabel="Nuevo hilo"
-      >
-        <Ionicons name="add" size={28} color="#ffffff" />
-      </TouchableOpacity>
+      {/* Botón "+" azul claro centrado abajo, como en el mockup */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
+        <TouchableOpacity
+          onPress={openNewThread}
+          style={[{ backgroundColor: COLORS.fab }, SHADOWS.floating]}
+          className="h-14 w-14 items-center justify-center rounded-2xl"
+          accessibilityRole="button"
+          accessibilityLabel="Nuevo hilo"
+        >
+          <Ionicons name="add" size={26} color={COLORS.text} />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }

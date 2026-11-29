@@ -14,13 +14,13 @@ import { forumApi } from "../../api/forum";
 // El botón va en la fila de acciones del hilo y la tarjeta debajo, así que el estado
 // vive en un hook que la pantalla comparte entre los dos componentes.
 
-const BLUE = "#6d83a1";
-const MUTED = "#a39b90";
-const CARD_BG = "#e6edf6";
-const CARD_BORDER = "#b9cbe2";
-const ACTIVE_BG = "#dce6f2";
-const PRO_COLOR = "#8a6cc4";
-const PRO_BG = "#efeaf8";
+const BLUE = "#46424A";
+const MUTED = "#9E9EA3";
+const CARD_BG = "#CFE7F9";
+const CARD_BORDER = "#D0D0CC";
+const ACTIVE_BG = "#CFE7F9";
+const PRO_COLOR = "#4A86C5";
+const PRO_BG = "#EAF3FB";
 
 export function useThreadSummary(
   threadId: number,
@@ -90,14 +90,14 @@ type SummaryState = ReturnType<typeof useThreadSummary>;
 export function SummaryButton({ state }: { state: SummaryState }) {
   const { open, isPro, toggle, loading } = state;
   const locked = !isPro;
-  const color = locked ? MUTED : BLUE;
+  const color = locked ? MUTED : "#5A5A5E";
 
   return (
     <TouchableOpacity
       onPress={toggle}
       disabled={loading}
-      style={open ? { backgroundColor: ACTIVE_BG } : undefined}
-      className={`flex-row items-center rounded-full px-4 py-2 ${open ? "" : "bg-nanny-card"}`}
+      style={{ backgroundColor: ACTIVE_BG }}
+      className="flex-row items-center rounded-full px-4 py-2"
       accessibilityRole="button"
       accessibilityLabel={
         locked
@@ -107,12 +107,8 @@ export function SummaryButton({ state }: { state: SummaryState }) {
             : "Generar resumen con IA"
       }
     >
-      <Ionicons
-        name={locked ? "lock-closed" : "sparkles-outline"}
-        size={14}
-        color={color}
-      />
-      <Text style={{ color }} className="ml-1 text-sm font-semibold">
+      {locked && <Ionicons name="lock-closed" size={14} color={color} style={{ marginRight: 4 }} />}
+      <Text style={{ color }} className="font-figtree text-[16px]">
         {open ? "Ocultar" : "Resumen"}
       </Text>
       {locked && (
@@ -120,7 +116,7 @@ export function SummaryButton({ state }: { state: SummaryState }) {
           style={{ backgroundColor: PRO_BG }}
           className="ml-1.5 rounded-full px-1.5 py-0.5"
         >
-          <Text style={{ color: PRO_COLOR }} className="text-[10px] font-bold">
+          <Text style={{ color: PRO_COLOR }} className="text-[10px] font-figtree-bold">
             PRO
           </Text>
         </View>
@@ -156,10 +152,10 @@ export function SummaryCard({ state }: { state: SummaryState }) {
           <Ionicons name="sparkles" size={16} color="#ffffff" />
         </View>
         <View className="ml-3 flex-1">
-          <Text style={{ color: BLUE }} className="text-sm font-bold">
+          <Text style={{ color: BLUE }} className="text-body font-figtree-semibold">
             Resumen de respuestas
           </Text>
-          <Text className="text-xs text-nanny-muted">Generado con IA</Text>
+          <Text className="font-figtree text-caption text-nanny-muted">Generado con IA</Text>
         </View>
         {summary && !loading && (
           <TouchableOpacity
@@ -173,7 +169,7 @@ export function SummaryCard({ state }: { state: SummaryState }) {
               size={14}
               color={BLUE}
             />
-            <Text style={{ color: BLUE }} className="ml-1 text-xs font-semibold">
+            <Text style={{ color: BLUE }} className="ml-1 text-caption font-figtree-semibold">
               {copied ? "Copiado" : "Copiar"}
             </Text>
           </TouchableOpacity>
@@ -183,14 +179,14 @@ export function SummaryCard({ state }: { state: SummaryState }) {
       {loading ? (
         <View className="flex-row items-center py-2">
           <ActivityIndicator size="small" color={BLUE} />
-          <Text className="ml-2 text-sm text-nanny-muted">
+          <Text className="font-figtree ml-2 text-body text-nanny-muted">
             Generando resumen...
           </Text>
         </View>
       ) : error ? (
-        <Text className="text-sm text-nanny-red">{error}</Text>
+        <Text className="font-figtree text-body text-nanny-red">{error}</Text>
       ) : (
-        <Text className="text-sm leading-6 text-nanny-text">{summary}</Text>
+        <Text className="font-figtree text-body leading-6 text-nanny-text">{summary}</Text>
       )}
     </View>
   );
@@ -222,10 +218,10 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
           >
             <Ionicons name="lock-closed" size={24} color={PRO_COLOR} />
           </View>
-          <Text className="text-center text-lg font-bold text-nanny-text">
+          <Text className="text-center text-subtitle font-figtree-semibold text-nanny-text">
             Función exclusiva para usuarios PRO
           </Text>
-          <Text className="mt-2 text-center text-sm text-nanny-muted">
+          <Text className="font-figtree mt-2 text-center text-body text-nanny-muted">
             Mejora tu plan para obtener esta funcionalidad: un resumen con IA de
             los puntos clave de cada hilo del foro.
           </Text>
@@ -237,7 +233,7 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
             accessibilityLabel="Mejorar mi plan a PRO"
           >
             <Ionicons name="star" size={16} color="#ffffff" />
-            <Text className="ml-2 font-semibold text-white">Mejorar a PRO</Text>
+            <Text className="ml-2 font-figtree-semibold text-white">Mejorar a PRO</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={closeUpgrade}
@@ -245,7 +241,7 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
             accessibilityRole="button"
             accessibilityLabel="Cerrar aviso"
           >
-            <Text className="font-semibold text-nanny-text">Ahora no</Text>
+            <Text className="font-figtree-semibold text-nanny-text">Ahora no</Text>
           </TouchableOpacity>
         </View>
       </View>
