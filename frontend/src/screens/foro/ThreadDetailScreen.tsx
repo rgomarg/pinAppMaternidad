@@ -1,6 +1,7 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -8,6 +9,8 @@ import {
   ScrollView,
   Text,
   TouchableOpacity,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -66,6 +69,34 @@ export default function ThreadDetailScreen() {
     type: "THREAD" | "MESSAGE";
     id: number;
   } | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const headerProgress = useRef(new Animated.Value(1)).current;
+  const headerHidden = useRef(false);
+  const lastScrollY = useRef(0);
+
+  const setHeaderHiddenState = (hidden: boolean) => {
+    if (headerHidden.current === hidden) return;
+    headerHidden.current = hidden;
+    Animated.timing(headerProgress, {
+      toValue: hidden ? 0 : 1,
+      duration: hidden ? 180 : 360,
+      delay: hidden ? 0 : 80,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const handleContentScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = Math.max(0, event.nativeEvent.contentOffset.y);
+    const delta = y - lastScrollY.current;
+    if (y <= 16) {
+      setHeaderHiddenState(false);
+    } else if (delta > 4) {
+      setHeaderHiddenState(true);
+    } else if (delta < -4) {
+      setHeaderHiddenState(false);
+    }
+    lastScrollY.current = y;
+  };
 
   // selectedUserId permite al backend marcar los mensajes con like del usuario
   const loadThread = useCallback(async () => {
@@ -175,47 +206,69 @@ export default function ThreadDetailScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       style={{ flex: 1, paddingTop: insets.top, backgroundColor: COLORS.background }}
     >
       <ScreenBackground />
       {/* Cabecera transparente sobre el degradado, como el resto de pantallas */}
-      <View className="flex-row items-center justify-between px-5 pb-3 pt-5">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          className="min-w-[96px] flex-row items-center"
-          accessibilityRole="button"
-          accessibilityLabel="Volver al foro"
-        >
-          <Ionicons name="chevron-back" size={20} color={COLORS.text} />
-          <Text className="ml-1 font-figtree text-[16px] text-nanny-text">Foro</Text>
-        </TouchableOpacity>
-        <Text className="font-figtree-medium text-[22px] text-nanny-text">Conversación</Text>
-        <View className="min-w-[96px] items-end">
-          {thread && thread.owner.id === selectedUserId ? (
-            <TouchableOpacity
-              onPress={deleteThread}
-              accessibilityRole="button"
-              accessibilityLabel="Eliminar hilo"
-            >
-              <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
-            </TouchableOpacity>
-          ) : (
-            thread &&
-            isAdmin && (
+      <Animated.View
+        onLayout={(event) => {
+          if (headerHeight === 0) setHeaderHeight(event.nativeEvent.layout.height);
+        }}
+        style={[
+          { overflow: 'hidden' },
+          headerHeight > 0
+            ? {
+                height: headerProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, headerHeight],
+                }),
+                opacity: headerProgress,
+                transform: [{ translateY: headerProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-headerHeight, 0],
+                }) }],
+              }
+            : undefined,
+        ]}
+      >
+        <View className="flex-row items-center justify-between px-5 pb-3 pt-5">
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            className="min-w-[96px] flex-row items-center"
+            accessibilityRole="button"
+            accessibilityLabel="Volver al foro"
+          >
+            <Ionicons name="chevron-back" size={20} color={COLORS.text} />
+            <Text className="ml-1 font-figtree text-[16px] text-nanny-text">Foro</Text>
+          </TouchableOpacity>
+          <Text className="font-figtree-medium text-[22px] text-nanny-text">Conversación</Text>
+          <View className="min-w-[96px] items-end">
+            {thread && thread.owner.id === selectedUserId ? (
               <TouchableOpacity
-                onPress={moderateThread}
-                className="flex-row items-center"
+                onPress={deleteThread}
                 accessibilityRole="button"
-                accessibilityLabel="Eliminar hilo como administrador"
+                accessibilityLabel="Eliminar hilo"
               >
-                <Ionicons name="shield-outline" size={18} color={COLORS.danger} />
-                <Text className="ml-1 font-figtree-medium text-[16px] text-nanny-danger">Eliminar</Text>
+                <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
               </TouchableOpacity>
-            )
-          )}
+            ) : (
+              thread &&
+              isAdmin && (
+                <TouchableOpacity
+                  onPress={moderateThread}
+                  className="flex-row items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Eliminar hilo como administrador"
+                >
+                  <Ionicons name="shield-outline" size={18} color={COLORS.danger} />
+                  <Text className="ml-1 font-figtree-medium text-[16px] text-nanny-danger">Eliminar</Text>
+                </TouchableOpacity>
+              )
+            )}
+          </View>
         </View>
-      </View>
+      </Animated.View>
 
       {loading ? (
         <ActivityIndicator
@@ -228,6 +281,9 @@ export default function ThreadDetailScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING, paddingTop: 16, paddingBottom: 32 }}
+          onScroll={handleContentScroll}
+          scrollEventThrottle={16}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -262,7 +318,7 @@ export default function ThreadDetailScreen() {
             <Text className="font-figtree-medium text-[22px] leading-[29px] text-nanny-text">
               {thread.title}
             </Text>
-            <Text className="mt-4 font-figtree text-[15px] leading-[24px] text-nanny-muted">
+            <Text className="mt-4 text-justify font-figtree text-[15px] leading-[24px] text-nanny-muted">
               {thread.content}
             </Text>
             {thread.tags.length > 0 && (
@@ -320,6 +376,7 @@ export default function ThreadDetailScreen() {
               <ConversationScroll key={message.id}>
                 <MessageItem
                   message={message}
+                  replyTargetId={replyingTo?.id}
                   availableWidth={conversationWidth}
                   userId={selectedUserId}
                   onReply={setReplyingTo}

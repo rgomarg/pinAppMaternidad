@@ -44,7 +44,7 @@ export default function ReplyComposer({ replyingTo, onCancelReply, onSend }: Pro
           placeholderTextColor={COLORS.subtle}
           multiline
           style={[{ minHeight: 48, maxHeight: 120 }, SHADOWS.field]}
-          className="flex-1 rounded-[24px] bg-white px-5 py-3 font-figtree text-[16px] text-nanny-text"
+          className="flex-1 rounded-[24px] bg-white px-5 py-3 text-justify font-figtree text-[16px] text-nanny-text"
         />
         <TouchableOpacity
           onPress={send}

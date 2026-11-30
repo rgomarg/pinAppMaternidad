@@ -86,7 +86,7 @@ export function useThreadSummary(
 
 type SummaryState = ReturnType<typeof useThreadSummary>;
 
-// Botón "Resumen" <-> "Ocultar". Para usuarios no PRO sale en gris con candado
+// Botón "Resumen IA" <-> "Ocultar". Las tres estrellas identifican la función PRO.
 export function SummaryButton({ state }: { state: SummaryState }) {
   const { open, isPro, toggle, loading } = state;
   const locked = !isPro;
@@ -107,9 +107,9 @@ export function SummaryButton({ state }: { state: SummaryState }) {
             : "Generar resumen con IA"
       }
     >
-      {locked && <Ionicons name="lock-closed" size={14} color={color} style={{ marginRight: 4 }} />}
+      <Ionicons name="sparkles" size={17} color={PRO_COLOR} style={{ marginRight: 5 }} />
       <Text style={{ color }} className="font-figtree text-[16px]">
-        {open ? "Ocultar" : "Resumen"}
+        {open ? "Ocultar" : "Resumen IA"}
       </Text>
       {locked && (
         <View
