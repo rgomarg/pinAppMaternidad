@@ -5,6 +5,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { fetchHistory, type HistoryItem, type HistoryKind } from '../api/history';
 import { useFamilySelection } from '../context/FamilySelectionContext';
 import { COLORS, SHADOWS } from '../theme';
+import { PAGE, ShowMoreButton, useVisibleCount } from './ShowMore';
 
 // Historial médico cronológico de un niño (solo usuarios PRO).
 // Línea de tiempo con tarjetas por tipo, filtros por tipo y fecha, y paginación por cursor.
@@ -246,7 +247,7 @@ export function HealthHistoryLocked({ onUpgrade }: { onUpgrade?: () => void }) {
   );
 }
 
-export default function HealthHistory({ childId }: { childId: number }) {
+export default function HealthHistory({ childId, refreshKey = 0 }: { childId: number; refreshKey?: number }) {
   // Usuario que consulta: el backend comprueba que sea PRO.
   const { selectedUserId } = useFamilySelection();
   const [kinds, setKinds] = useState<HistoryKind[]>([]);
@@ -259,6 +260,8 @@ export default function HealthHistory({ childId }: { childId: number }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  // Se ven 5 registros y "Ver más" enseña 5 más (pidiendo otra página al backend si hace falta)
+  const [visible, setVisible] = useVisibleCount([kinds, from, to]);
 
   // Evita que una respuesta antigua pise a la de unos filtros más nuevos.
   const requestId = useRef(0);
@@ -284,7 +287,7 @@ export default function HealthHistory({ childId }: { childId: number }) {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [childId, selectedUserId, kinds, from, to]);
+  }, [childId, selectedUserId, kinds, from, to, refreshKey]);
 
   useEffect(() => { loadFirstPage(); }, [loadFirstPage]);
 
@@ -302,6 +305,11 @@ export default function HealthHistory({ childId }: { childId: number }) {
     } finally {
       setLoadingMore(false);
     }
+  };
+
+  const showMore = () => {
+    setVisible((current) => current + PAGE);
+    if (visible + PAGE > items.length && nextCursor) void loadMore();
   };
 
   const toggleKind = (kind: HistoryKind) =>
@@ -382,18 +390,12 @@ export default function HealthHistory({ childId }: { childId: number }) {
             style={{ backgroundColor: palette.line }}
             className="absolute bottom-0 left-[5px] top-0 w-[1.5px]"
           />
-          {items.map((item) => <HistoryCard key={item.id} item={item} />)}
+          {items.slice(0, visible).map((item) => <HistoryCard key={item.id} item={item} />)}
 
-          {nextCursor && (
-            <TouchableOpacity
-              onPress={loadMore}
-              disabled={loadingMore}
-              className="ml-7 items-center rounded-full bg-nanny-card py-3"
-            >
-              {loadingMore
-                ? <ActivityIndicator color={palette.blue} />
-                : <Text style={{ color: palette.blue }} className="text-body font-figtree-semibold">Cargar más</Text>}
-            </TouchableOpacity>
+          {(items.length > visible || nextCursor) && (
+            <View className="ml-7">
+              <ShowMoreButton onPress={showMore} loading={loadingMore} />
+            </View>
           )}
           {error && items.length > 0 && (
             <Text style={{ color: palette.muted }} className="font-figtree mt-2 text-center text-body">

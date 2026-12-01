@@ -1,5 +1,5 @@
 //CAMBIAR IP PARA PODER HACER LLAMADAS AL PORTATIL.
-const LOCAL_IP = '158.42.152.198'; // Cámbiala si tu IP cambia
+const LOCAL_IP = '172.20.10.4'; // Cámbiala si tu IP cambia
 
 const PORT = 3000;
 

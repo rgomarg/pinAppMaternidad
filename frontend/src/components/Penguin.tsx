@@ -15,7 +15,7 @@ const STROKE = 1.5;
 type Props = { variant?: 'peek' | 'family'; width?: number };
 
 // Degradados compartidos; cada <Svg> define los suyos con un prefijo propio
-function Gradients({ id }: { id: string }) {
+export function Gradients({ id }: { id: string }) {
   return (
     <Defs>
       <RadialGradient id={`${id}-body`} cx="38%" cy="28%" rx="75%" ry="75%">
@@ -43,7 +43,7 @@ function Gradients({ id }: { id: string }) {
  * Un pingüino dibujado en una caja de 100 x 132 (coordenadas locales).
  * `flippersUp` levanta las aletas (saludo); `feet` dibuja patas y sombra.
  */
-function PenguinFigure({
+export function PenguinFigure({
   id,
   x,
   y,

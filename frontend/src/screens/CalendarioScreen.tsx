@@ -739,13 +739,13 @@ export default function CalendarioScreen() {
           )}
         </View>
       </ScrollView>
-      {/* Botón "+" blanco centrado abajo, como el resto de pantallas principales */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
+      {/* Botón "+" redondo, abajo a la derecha */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 20, bottom: 24, alignItems: 'flex-end' }}>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => navigation.navigate('CrearEvento', { userId, selectedDate })}
-          style={[{ backgroundColor: COLORS.surface }, SHADOWS.floating]}
-          className="h-14 w-14 items-center justify-center rounded-2xl"
+          style={[{ backgroundColor: COLORS.selected }, SHADOWS.floating]}
+          className="h-14 w-14 items-center justify-center rounded-full"
           accessibilityRole="button"
           accessibilityLabel="Crear evento"
         >

@@ -20,6 +20,7 @@ import Constants from 'expo-constants';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
 import { COLORS, SHADOWS } from '../theme';
+import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
 
 
 
@@ -727,7 +728,9 @@ export default function HomeScreen() {
                       >
                         {/* Foto del menor (Child.avatarUrl); sin foto se muestra un icono neutro */}
                         <View className="h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-nanny-soft">
-                          {child.avatarUrl ? (
+                          {getPenguinAvatar(child.avatarUrl) ? (
+                            <PenguinAvatarArt avatar={getPenguinAvatar(child.avatarUrl)!} size={24} />
+                          ) : child.avatarUrl ? (
                             <Image source={{ uri: child.avatarUrl }} className="h-full w-full" resizeMode="cover" />
                           ) : (
                             <Ionicons name="happy-outline" size={16} color={COLORS.primary} />
