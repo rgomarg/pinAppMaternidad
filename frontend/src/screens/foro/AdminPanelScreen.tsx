@@ -286,11 +286,11 @@ export default function AdminPanelScreen() {
             <TouchableOpacity
               key={option.value}
               onPress={() => changeTab(option.value)}
-              className={`flex-1 items-center rounded-full py-2.5 ${tab === option.value ? 'bg-nanny-blue' : ''}`}
+              className={`flex-1 items-center rounded-full py-2.5 ${tab === option.value ? 'bg-nanny-selected' : ''}`}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === option.value }}
             >
-              <Text className={`font-figtree text-[16px] ${tab === option.value ? 'text-white' : 'text-nanny-text'}`}>
+              <Text className={`font-figtree text-[16px] text-nanny-text`}>
                 {option.label}
               </Text>
             </TouchableOpacity>
@@ -329,11 +329,11 @@ export default function AdminPanelScreen() {
               <TouchableOpacity
                 key={filter.label}
                 onPress={() => selectFilter(filter.value)}
-                className={`rounded-full px-4 py-2 ${active ? 'bg-nanny-blue' : 'bg-nanny-card'}`}
+                className={`rounded-full px-4 py-2 ${active ? 'bg-nanny-selected' : 'bg-nanny-card'}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Text className={`text-body font-figtree-semibold ${active ? 'text-white' : 'text-nanny-text'}`}>{filter.label}</Text>
+                <Text className={`text-body font-figtree-semibold text-nanny-text`}>{filter.label}</Text>
               </TouchableOpacity>
             );
           })}

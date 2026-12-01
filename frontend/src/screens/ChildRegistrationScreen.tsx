@@ -373,7 +373,7 @@ export default function ChildRegistrationScreen() {
                                 key={option.value}
                                 onPress={() => setSex(option.value)}
                                 className={`flex-1 flex-row items-center justify-center gap-3 py-4 rounded-full ${selected
-                                        ? "bg-nanny-blue"
+                                        ? "bg-nanny-selected"
                                         : "bg-nanny-card"
                                     }`}
                                 style={SHADOWS.field}
@@ -383,10 +383,10 @@ export default function ChildRegistrationScreen() {
                                 <Ionicons
                                     name={option.icon}
                                     size={18}
-                                    color={selected ? "#ffffff" : "#1C1C1E"}
+                                    color="#1C1C1E"
                                 />
                                 <Text
-                                    className={`font-figtree text-[16px] ${selected ? "text-white" : "text-nanny-text"}`}
+                                    className={`font-figtree text-[16px] text-nanny-text`}
                                 >
                                     {option.label}
                                 </Text>
@@ -404,13 +404,13 @@ export default function ChildRegistrationScreen() {
                                 key={group}
                                 onPress={() => setBloodGroup(selected ? null : group)}
                                 className={`px-5 py-2.5 rounded-full ${selected
-                                        ? "bg-nanny-blue"
+                                        ? "bg-nanny-selected"
                                         : "bg-nanny-card"
                                     }`}
                                 style={SHADOWS.field}
                             >
                                 <Text
-                                    className={`font-figtree text-[15px] ${selected ? "text-white" : "text-nanny-text"}`}
+                                    className={`font-figtree text-[15px] text-nanny-text`}
                                 >
                                     {group}
                                 </Text>

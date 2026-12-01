@@ -11,11 +11,11 @@
 
 export const COLORS = {
   /** Fondo de respaldo de las pantallas (debajo del degradado) */
-  background: '#E6EBD0',
-  /** Degradado del fondo de pantalla: arriba (amarillo) → centro (verde agua) → abajo (azul cielo) */
-  gradientStart: '#F3E496',
-  gradientMid: '#D6E4D8',
-  gradientEnd: '#A3CFF2',
+  background: '#EFF1E4',
+  /** Degradado pastel del fondo de pantalla: arriba (amarillo mantequilla) → centro (verde agua) → abajo (azul cielo) */
+  gradientStart: '#F8F0CF',
+  gradientMid: '#E4EEE6',
+  gradientEnd: '#CBE3F6',
   /** Campos y chips dentro de las tarjetas blancas */
   field: '#F4F4F2',
   /** Tarjeta crema de la cabecera de las pantallas principales (mockup) */
@@ -30,6 +30,8 @@ export const COLORS = {
   surfaceAlt: '#F4F4F2',
   /** Color de marca: botones, enlaces, pestaña activa */
   primary: '#46424A',
+  /** Estado seleccionado (azul pastel, con texto oscuro encima): pestañas, chips, opciones, casillas */
+  selected: '#CFE7F9',
   /** Variante oscura del color de marca (texto sobre fondos claros de marca) */
   primaryDark: '#2E2B31',
   /** Fondo suave de marca: chips seleccionados, insignias, avisos informativos */

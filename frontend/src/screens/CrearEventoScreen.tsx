@@ -540,13 +540,13 @@ export default function CrearEventoScreen() {
                   onPress={() => setSelectedChildId(c.id)}
                   className={`rounded-full px-3 py-1 border ${
                     selectedChildId === c.id
-                      ? 'border-nanny-blue bg-nanny-blue'
+                      ? 'border-nanny-selected bg-nanny-selected'
                       : 'border-nanny-border bg-nanny-bg'
                   }`}
                 >
                   <Text
                     className={`text-caption font-semibold ${
-                      selectedChildId === c.id ? 'text-white' : 'text-nanny-muted'
+                      selectedChildId === c.id ? 'text-nanny-text' : 'text-nanny-muted'
                     }`}
                   >
                     {c.name}
@@ -566,8 +566,8 @@ export default function CrearEventoScreen() {
               <TouchableOpacity
                 key={t.id}
                 onPress={() => handleSelectEventType(t.id)}
-                className={`w-[48%] flex-row items-center rounded-full border-2 bg-nanny-card px-5 py-3.5 shadow-sm ${
-                  isSelected ? 'border-nanny-blue' : 'border-transparent'
+                className={`w-[48%] flex-row items-center rounded-full border-2 px-5 py-3.5 shadow-sm ${
+                  isSelected ? 'border-nanny-selected bg-nanny-selected' : 'border-transparent bg-nanny-card'
                 }`}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: isSelected }}
@@ -779,13 +779,11 @@ export default function CrearEventoScreen() {
                       }
                     }}
                     className={`flex-1 items-center rounded-full py-4 shadow-sm ${
-                      selected ? 'bg-nanny-blue' : 'bg-nanny-card'
+                      selected ? 'bg-nanny-selected' : 'bg-nanny-card'
                     }`}
                   >
                     <Text
-                      className={`font-figtree text-[16px] ${
-                        selected ? 'text-white' : 'text-nanny-text'
-                      }`}
+                      className="font-figtree text-[16px] text-nanny-text"
                     >
                       {applied ? 'Ya aplicada' : 'Pendiente'}
                     </Text>
@@ -1091,13 +1089,13 @@ export default function CrearEventoScreen() {
                         onPress={() => setAdvanceMinutes(item.minutes)}
                         className={`rounded-full px-3 py-1.5 border ${
                           selected
-                            ? 'border-nanny-blue bg-nanny-blue'
+                            ? 'border-nanny-selected bg-nanny-selected'
                             : 'border-nanny-border bg-nanny-bg'
                         }`}
                       >
                         <Text
                           className={`text-caption font-medium ${
-                            selected ? 'text-white' : 'text-nanny-muted'
+                            selected ? 'text-nanny-text' : 'text-nanny-muted'
                           }`}
                         >
                           {item.label}

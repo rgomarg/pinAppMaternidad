@@ -19,7 +19,6 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
-import Penguin from '../components/Penguin';
 import { COLORS, SHADOWS } from '../theme';
 
 
@@ -75,13 +74,7 @@ function BookCoverImage({ uri }: { uri?: string | null }) {
 // Piezas visuales de la Home (solo presentación)
 // ------------------------------
 
-const DAYS_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const MONTHS_LONG_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
-// "Martes, 24 de noviembre"
-function formatToday(date: Date) {
-  return `${DAYS_LONG[date.getDay()]}, ${date.getDate()} de ${MONTHS_LONG_ES[date.getMonth()]}`;
-}
 
 // "Noviembre 2026"
 function formatMonthChip(date: Date) {
@@ -183,7 +176,7 @@ function StatCard({ label, value, unit, change, projection, onAdd }: {
 }
 
 // Selector en píldora (Pendientes/Completadas, Lectura/Recetas)
-function SegmentedTabs<T extends string>({ options, value, onChange, activeClassName = 'bg-nanny-blue' }: {
+function SegmentedTabs<T extends string>({ options, value, onChange, activeClassName = 'bg-nanny-selected' }: {
   options: { key: T; label: string; icon?: React.ComponentProps<typeof Ionicons>['name'] }[];
   value: T;
   onChange: (key: T) => void;
@@ -200,9 +193,9 @@ function SegmentedTabs<T extends string>({ options, value, onChange, activeClass
             className={`flex-1 flex-row items-center justify-center rounded-full py-2.5 ${active ? activeClassName : ''}`}
           >
             {option.icon && (
-              <Ionicons name={option.icon} size={16} color={active ? 'white' : COLORS.muted} style={{ marginRight: 6 }} />
+              <Ionicons name={option.icon} size={16} color={active ? COLORS.text : COLORS.muted} style={{ marginRight: 6 }} />
             )}
-            <Text className={`font-figtree-medium text-[15px] ${active ? 'text-white' : 'text-nanny-muted'}`}>
+            <Text className={`font-figtree-medium text-[15px] ${active ? 'text-nanny-text' : 'text-nanny-muted'}`}>
               {option.label}
             </Text>
           </TouchableOpacity>
@@ -692,21 +685,17 @@ export default function HomeScreen() {
               ? `Salud de ${activeChild.name}`
               : 'Selecciona un usuario'
         }
-        subtitle={isAdmin ? 'Panel de administración' : formatToday(new Date())}
-        illustration={<View style={{ marginBottom: -4 }}><Penguin variant="peek" width={110} /></View>}
-        actions={
-          <TouchableOpacity
-            onPress={() => { fetchUsers(); setIsUserModalVisible(true); }}
-            accessibilityRole="button"
-            accessibilityLabel="Cambiar de usuario o editar mi perfil"
-            className="h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-nanny-placeholder"
-          >
-            {activeUser?.avatarUrl ? (
-              <Image source={{ uri: activeUser.avatarUrl }} className="h-full w-full" />
-            ) : (
-              <Ionicons name="person" size={18} color="white" />
-            )}
-          </TouchableOpacity>
+        subtitle={isAdmin ? 'Panel de administración' : undefined}
+        userName={activeUser?.name}
+        avatarUrl={activeUser?.avatarUrl}
+        onProfilePress={() => { fetchUsers(); setIsUserModalVisible(true); }}
+        illustration={
+          <Image
+            source={require('../../assets/penguin-wave.png')}
+            style={{ width: 120, height: 120 * (231 / 263) }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
         }
       />
       <ScrollView
@@ -734,7 +723,7 @@ export default function HomeScreen() {
                       <TouchableOpacity
                         key={child.id}
                         onPress={() => setActiveChildId(child.id)}
-                        className={`flex-row items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 ${active ? 'bg-nanny-blue' : 'bg-white'}`}
+                        className={`flex-row items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 ${active ? 'bg-nanny-selected' : 'bg-white'}`}
                       >
                         {/* Foto del menor (Child.avatarUrl); sin foto se muestra un icono neutro */}
                         <View className="h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-nanny-soft">
@@ -744,7 +733,7 @@ export default function HomeScreen() {
                             <Ionicons name="happy-outline" size={16} color={COLORS.primary} />
                           )}
                         </View>
-                        <Text className={`font-figtree-medium text-[15px] ${active ? 'text-white' : 'text-nanny-text'}`}>
+                        <Text className={`font-figtree-medium text-[15px] text-nanny-text`}>
                           {child.name}
                         </Text>
                       </TouchableOpacity>
@@ -765,10 +754,12 @@ export default function HomeScreen() {
                       </Text>
                       <TouchableOpacity
                         onPress={() => setShowGrowthChart((prev) => !prev)}
-                        className="ml-3 h-10 w-10 items-center justify-center rounded-full bg-nanny-blue"
+                        className="ml-3 h-10 w-10 items-center justify-center rounded-full bg-nanny-selected"
                         style={SHADOWS.floating}
+                        accessibilityRole="button"
+                        accessibilityLabel={showGrowthChart ? 'Ocultar gráfica de crecimiento' : 'Mostrar gráfica de crecimiento'}
                       >
-                        <Ionicons name={showGrowthChart ? 'chevron-up' : 'chevron-down'} size={20} color="white" />
+                        <Ionicons name={showGrowthChart ? 'chevron-up' : 'chevron-down'} size={20} color={COLORS.text} />
                       </TouchableOpacity>
                     </View>
                     <Text className="mt-3 font-figtree text-[13px] text-nanny-muted">{growthMessage}</Text>
@@ -848,11 +839,11 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   onPress={() => toggleChecklistItem(item)}
                   className={`mr-3.5 h-6 w-6 items-center justify-center rounded-md ${
-                    item.isCompleted ? 'bg-nanny-blue' : 'bg-nanny-card'
+                    item.isCompleted ? 'bg-nanny-selected' : 'bg-nanny-card'
                   }`}
-                  style={{ borderWidth: 1.5, borderColor: item.isCompleted ? COLORS.primary : COLORS.borderStrong }}
+                  style={{ borderWidth: 1.5, borderColor: item.isCompleted ? COLORS.selected : COLORS.borderStrong }}
                 >
-                  {item.isCompleted && <Ionicons name="checkmark" size={16} color="white" />}
+                  {item.isCompleted && <Ionicons name="checkmark" size={16} color={COLORS.text} />}
                 </TouchableOpacity>
                 {editingTaskId === item.id ? (
                   <TextInput
@@ -905,7 +896,7 @@ export default function HomeScreen() {
               ]}
               value={recomendacionesTab}
               onChange={setRecomendacionesTab}
-              activeClassName="bg-nanny-primary-dark"
+              activeClassName="bg-nanny-selected"
             />
 
             {/* Contenido condicionado al rol PRO / Admin */}

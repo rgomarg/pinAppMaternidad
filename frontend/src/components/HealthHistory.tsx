@@ -22,7 +22,7 @@ const palette = {
 
 type KindStyle = { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; color: string; bg: string; border: string };
 
-// Colores e iconos de cada tipo (tarjeta tintada + punto en la línea de tiempo)
+// Colores e iconos de cada tipo (título de la tarjeta blanca + punto en la línea de tiempo)
 const KIND_STYLES: Record<HistoryKind, KindStyle> = {
   DISEASE: { label: 'Enfermedad', icon: 'document-text-outline', color: '#7A5BB5', bg: '#EFE8F8', border: '#DCCFF0' },
   MEDICINE: { label: 'Medicamento', icon: 'medkit-outline', color: '#4E8A64', bg: '#E8F3EB', border: '#CBE3D3' },
@@ -101,7 +101,7 @@ function HistoryCard({ item }: { item: HistoryItem }) {
     <View className="flex-row">
       <TimelineDot color={style.color} />
       <View
-        style={{ backgroundColor: style.bg, borderColor: style.border }}
+        style={{ backgroundColor: COLORS.surface, borderColor: COLORS.border }}
         className="mb-3 ml-4 flex-1 rounded-[22px] border px-4 py-3.5"
         accessibilityLabel={`${style.label}, ${itemTitle(item)}, ${formatDate(item.date)}`}
       >
@@ -185,7 +185,7 @@ function BlurredCard({ kind, titleWidth, subtitleWidth }: { kind: HistoryKind; t
   return (
     <View className="flex-row">
       <TimelineDot color={style.color} />
-      <View style={{ backgroundColor: style.bg, borderColor: style.border }} className="mb-3 ml-4 flex-1 rounded-[22px] border px-4 py-3.5">
+      <View style={{ backgroundColor: COLORS.surface, borderColor: COLORS.border }} className="mb-3 ml-4 flex-1 rounded-[22px] border px-4 py-3.5">
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center">
             <Ionicons name={style.icon} size={15} color={style.color} />
