@@ -631,17 +631,17 @@ function ChildPickerScreen() {
           />
         ))}
         {userId !== null && (
-          // Botón blanco del ancho de las tarjetas de los hijos
+          // Botón transparente con borde discontinuo, del ancho de las tarjetas de los hijos
           <TouchableOpacity
             onPress={() => navigation.navigate('RegistroHijo', { userId })}
-            activeOpacity={0.85}
-            className="mt-2 flex-row items-center justify-center rounded-[28px] bg-nanny-card py-4"
-            style={SHADOWS.card}
+            activeOpacity={0.7}
+            className="mt-2 flex-row items-center justify-center rounded-[28px] border-2 border-dashed py-4"
+            style={{ borderColor: palette.muted, backgroundColor: 'transparent' }}
             accessibilityRole="button"
             accessibilityLabel="Añadir un hijo"
           >
-            <Ionicons name="add" size={22} color={palette.text} />
-            <Text style={{ color: palette.text }} className="ml-1.5 font-figtree-medium text-[17px]">Añadir un hijo</Text>
+            <Ionicons name="add" size={22} color={palette.muted} />
+            <Text style={{ color: palette.muted }} className="ml-1.5 font-figtree-medium text-[17px]">Añadir un hijo</Text>
           </TouchableOpacity>
         )}
       </ScrollView>

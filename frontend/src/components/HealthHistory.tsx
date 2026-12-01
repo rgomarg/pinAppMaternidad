@@ -6,6 +6,7 @@ import { fetchHistory, type HistoryItem, type HistoryKind } from '../api/history
 import { useFamilySelection } from '../context/FamilySelectionContext';
 import { COLORS, SHADOWS } from '../theme';
 import { PAGE, ShowMoreButton, useVisibleCount } from './ShowMore';
+import ProStar from './ProStar';
 
 // Historial médico cronológico de un niño (solo usuarios PRO).
 // Línea de tiempo con tarjetas por tipo, filtros por tipo y fecha, y paginación por cursor.
@@ -168,8 +169,9 @@ function HistoryTitle({ count, pro = false }: { count?: number; pro?: boolean })
         <Text style={{ color: palette.text }} className="ml-1.5 font-figtree text-[14px]">· {count}</Text>
       )}
       {pro && (
-        <View className="ml-2 self-center rounded-full bg-nanny-card px-2 py-0.5">
-          <Text className="font-figtree-bold text-[11px] tracking-wider text-nanny-blue">PRO</Text>
+        <View className="ml-2 flex-row items-center self-center rounded-full bg-nanny-card px-2 py-0.5">
+          <ProStar size={11} />
+          <Text className="ml-1 font-figtree-bold text-[11px] tracking-wider text-nanny-blue">PRO</Text>
         </View>
       )}
     </View>
@@ -223,7 +225,7 @@ export function HealthHistoryLocked({ onUpgrade }: { onUpgrade?: () => void }) {
         >
           <View className="items-center rounded-[28px] bg-nanny-card px-6 py-6" style={SHADOWS.card}>
             <View className="mb-3 h-12 w-12 items-center justify-center rounded-full bg-nanny-soft">
-              <Ionicons name="lock-closed" size={22} color={COLORS.primary} />
+              <ProStar size={22} />
             </View>
             <Text style={{ color: palette.text }} className="text-center text-subtitle font-figtree-semibold">
               Función exclusiva para usuarios PRO
@@ -237,7 +239,7 @@ export function HealthHistoryLocked({ onUpgrade }: { onUpgrade?: () => void }) {
               accessibilityLabel="Mejorar mi plan a PRO"
               className="mt-4 flex-row items-center rounded-full bg-nanny-blue px-5 py-3"
             >
-              <Ionicons name="star" size={16} color="#ffffff" />
+              <ProStar />
               <Text className="ml-2 text-body font-figtree-semibold text-white">Mejorar a PRO</Text>
             </TouchableOpacity>
           </View>

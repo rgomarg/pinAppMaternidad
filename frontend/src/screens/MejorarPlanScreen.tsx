@@ -7,6 +7,7 @@ import { upgradeToPro } from '../api/user';
 import { useFamilySelection } from '../context/FamilySelectionContext';
 import { COLORS } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
+import ProStar from '../components/ProStar';
 
 const BENEFITS = [
   'Historial médico completo de cada hijo',
@@ -64,7 +65,7 @@ export default function MejorarPlanScreen() {
       <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
         <View className="items-center rounded-3xl bg-white p-6">
           <View className="mb-3 h-16 w-16 items-center justify-center rounded-full bg-nanny-soft">
-            <Ionicons name="star" size={28} color={COLORS.primary} />
+            <ProStar size={28} />
           </View>
           <Text className="text-center font-figtree-semibold text-subtitle text-nanny-text">Plan PRO</Text>
           <View className="mt-4 w-full gap-2.5">
@@ -112,7 +113,7 @@ export default function MejorarPlanScreen() {
               <ActivityIndicator color="white" />
             ) : (
               <>
-                <Ionicons name="star" size={16} color="white" />
+                <ProStar />
                 <Text className="ml-2 font-figtree-semibold text-body text-white">Pasar a usuario PRO</Text>
               </>
             )}

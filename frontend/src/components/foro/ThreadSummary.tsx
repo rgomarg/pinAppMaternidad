@@ -9,6 +9,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useNavigation } from "@react-navigation/native";
+import ProStar from "../ProStar";
 import { forumApi } from "../../api/forum";
 
 // Resumen con IA de un hilo del foro (solo usuarios PRO).
@@ -108,7 +109,9 @@ export function SummaryButton({ state }: { state: SummaryState }) {
             : "Generar resumen con IA"
       }
     >
-      <Ionicons name="sparkles" size={17} color={PRO_COLOR} style={{ marginRight: 5 }} />
+      <View style={{ marginRight: 5 }}>
+        <ProStar size={17} />
+      </View>
       <Text style={{ color }} className="font-figtree text-[16px]">
         {open ? "Ocultar" : "Resumen IA"}
       </Text>
@@ -223,7 +226,7 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
             style={{ backgroundColor: PRO_BG }}
             className="mb-3 h-14 w-14 items-center justify-center rounded-full"
           >
-            <Ionicons name="lock-closed" size={24} color={PRO_COLOR} />
+            <ProStar size={24} />
           </View>
           <Text className="text-center text-subtitle font-figtree-semibold text-nanny-text">
             Función exclusiva para usuarios PRO
@@ -239,7 +242,7 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
             accessibilityRole="button"
             accessibilityLabel="Mejorar mi plan a PRO"
           >
-            <Ionicons name="star" size={16} color="#ffffff" />
+            <ProStar />
             <Text className="ml-2 font-figtree-semibold text-white">Mejorar a PRO</Text>
           </TouchableOpacity>
           <TouchableOpacity
