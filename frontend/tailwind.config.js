@@ -20,6 +20,7 @@ module.exports = {
         'nanny-subtle': '#9E9EA3',      // texto terciario y placeholders
         'nanny-blue': '#46424A',        // color principal: gris carbón (se mantiene el nombre para no tocar las clases)
         'nanny-primary-dark': '#2E2B31',
+        'nanny-selected': '#CFE7F9',    // estado seleccionado (azul pastel, con texto oscuro encima): pestañas, chips, opciones, casillas
         'nanny-soft': '#CFE7F9',        // fondo suave de marca
         'nanny-border': '#E6E6E3',      // bordes y separadores
         'nanny-border-strong': '#D0D0CC',

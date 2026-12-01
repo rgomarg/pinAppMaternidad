@@ -287,8 +287,8 @@ export default function ActualizarAlturaModal({
                     theme={{
                       calendarBackground: 'transparent',
                       textSectionTitleColor: '#46424A',
-                      selectedDayBackgroundColor: '#46424A',
-                      selectedDayTextColor: '#ffffff',
+                      selectedDayBackgroundColor: '#CFE7F9',
+                      selectedDayTextColor: '#1C1C1E',
                       todayTextColor: '#46424A',
                       dayTextColor: '#1C1C1E',
                       textDisabledColor: '#9E9EA3',
@@ -306,7 +306,7 @@ export default function ActualizarAlturaModal({
                       />
                     )}
                     markedDates={{
-                      [toYMD(fecha)]: { selected: true, selectedColor: '#46424A' },
+                      [toYMD(fecha)]: { selected: true, selectedColor: '#CFE7F9' },
                     }}
                   />
                 </View>

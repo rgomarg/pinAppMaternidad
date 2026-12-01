@@ -74,12 +74,9 @@ function MainTabs() {
             elevation: 0,
             shadowOpacity: 0,
           },
-          // El contenido de cada pestaña termina en esquinas redondeadas sobre la barra blanca
+          // El contenido de cada pestaña termina recto sobre la barra blanca
           sceneStyle: {
             backgroundColor: COLORS.background,
-            borderBottomLeftRadius: 44,
-            borderBottomRightRadius: 44,
-            overflow: 'hidden',
           },
         })}
         >

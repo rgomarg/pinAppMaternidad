@@ -57,9 +57,9 @@ export default function GrowthChart({ data, loading, error, onSelectSex, onAddMe
             <TouchableOpacity
               key={m}
               onPress={() => setMetric(m)}
-              className={`px-3 py-1 ${metric === m ? 'bg-nanny-blue' : ''}`}
+              className={`px-3 py-1 ${metric === m ? 'bg-nanny-selected' : ''}`}
             >
-              <Text className={`font-medium text-caption ${metric === m ? 'text-white' : 'text-nanny-muted'}`}>
+              <Text className={`font-medium text-caption ${metric === m ? 'text-nanny-text' : 'text-nanny-muted'}`}>
                 {m === 'weight' ? 'Peso' : 'Altura'}
               </Text>
             </TouchableOpacity>

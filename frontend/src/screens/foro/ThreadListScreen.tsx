@@ -8,7 +8,6 @@ import TagChips from '../../components/foro/TagChips';
 import ThreadCard from '../../components/foro/ThreadCard';
 import ScreenBackground from '../../components/ScreenBackground';
 import HeroHeader from '../../components/HeroHeader';
-import Penguin from '../../components/Penguin';
 import { getUser } from '../../api/user';
 import { COLORS, SHADOWS } from '../../theme';
 
@@ -27,21 +26,21 @@ export default function ThreadListScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [activeUser, setActiveUser] = useState<{ name: string; avatarUrl: string | null } | null>(null);
 
   useEffect(() => {
     forumApi.getTags().then(setTags).catch(() => setTags([]));
   }, []);
 
-  // Foto del usuario activo para el avatar de la cabecera
+  // Nombre y foto del usuario activo para la cabecera
   useEffect(() => {
     if (!selectedUserId) {
-      setUserAvatarUrl(null);
+      setActiveUser(null);
       return;
     }
     getUser(selectedUserId)
-      .then((user) => setUserAvatarUrl(user.avatarUrl))
-      .catch(() => setUserAvatarUrl(null));
+      .then((user) => setActiveUser({ name: user.name, avatarUrl: user.avatarUrl ?? null }))
+      .catch(() => setActiveUser(null));
   }, [selectedUserId]);
 
   // Carga la primera página (al entrar, al cambiar de tag o al tirar hacia abajo)
@@ -100,33 +99,28 @@ export default function ThreadListScreen() {
       <HeroHeader
         title="Foro de Familias"
         subtitle="Explora los temas de conversación más recientes"
-        illustration={<View style={{ marginBottom: -4 }}><Penguin variant="peek" width={130} /></View>}
+        illustration={
+          <Image
+            source={require('../../../assets/penguin-peek.png')}
+            style={{ width: 130, height: 130 * (133 / 311), marginBottom: -1 }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        }
+        userName={activeUser?.name}
+        avatarUrl={activeUser?.avatarUrl}
+        onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
         actions={
-          <>
-            {isAdmin && (
-              <TouchableOpacity
-                onPress={() => navigation.navigate('AdminPanel')}
-                className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
-                accessibilityRole="button"
-                accessibilityLabel="Abrir panel de moderación"
-              >
-                <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.primary} />
-              </TouchableOpacity>
-            )}
-            {/* Igual que en Inicio: abre el selector de usuarios (con "Editar mi perfil") */}
+          isAdmin && (
             <TouchableOpacity
-              onPress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
+              onPress={() => navigation.navigate('AdminPanel')}
+              className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
               accessibilityRole="button"
-              accessibilityLabel="Cambiar de usuario o editar mi perfil"
-              className="h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-nanny-placeholder"
+              accessibilityLabel="Abrir panel de moderación"
             >
-              {userAvatarUrl ? (
-                <Image source={{ uri: userAvatarUrl }} style={{ width: '100%', height: '100%' }} />
-              ) : (
-                <Ionicons name="person" size={18} color="#ffffff" />
-              )}
+              <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.primary} />
             </TouchableOpacity>
-          </>
+          )
         }
       />
       <View className="pb-2 pl-5 pt-5">
@@ -188,11 +182,11 @@ export default function ThreadListScreen() {
         />
       )}
 
-      {/* Botón "+" azul claro centrado abajo, como en el mockup */}
+      {/* Botón "+" blanco centrado abajo, como el resto de pantallas principales */}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
         <TouchableOpacity
           onPress={openNewThread}
-          style={[{ backgroundColor: COLORS.fab }, SHADOWS.floating]}
+          style={[{ backgroundColor: COLORS.surface }, SHADOWS.floating]}
           className="h-14 w-14 items-center justify-center rounded-2xl"
           accessibilityRole="button"
           accessibilityLabel="Nuevo hilo"

@@ -48,7 +48,6 @@ import HealthHistory, { HealthHistoryLocked } from '../components/HealthHistory'
 import { COLORS, SHADOWS } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
-import Penguin from '../components/Penguin';
 
 type Child = {
   id: number;
@@ -457,6 +456,7 @@ function ChildPickerScreen() {
   const [children, setChildren] = useState<ChildPreview[]>([]);
   const [sharedChildren, setSharedChildren] = useState<SharedChildProfile[]>([]);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadChildren = useCallback(async () => {
@@ -468,12 +468,14 @@ function ChildPickerScreen() {
       if (userId === null) {
         setChildren([]);
         setUserAvatarUrl(null);
+        setUserName(null);
         return;
       }
       const response = await fetch(`${API_URL}/user/${userId}`);
       if (!response.ok) throw new Error();
       const profile = await response.json();
       setUserAvatarUrl(profile.avatarUrl ?? null);
+      setUserName(profile.name ?? null);
       const profiles = Array.isArray(profile.children)
         ? await Promise.all(profile.children.map(async (child: Child) => {
           return fetchChildDashboard(child.id) as Promise<ChildPreview>;
@@ -522,31 +524,26 @@ function ChildPickerScreen() {
       <HeroHeader
         title="Libro de Familia"
         subtitle="Pulsa para ver su información médica"
-        illustration={<Penguin variant="family" width={120} />}
+        illustration={
+          <Image
+            source={require('../../assets/penguins-family.png')}
+            style={{ width: 130, height: 130 * (187 / 218) }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        }
+        userName={userName}
+        avatarUrl={userAvatarUrl}
+        onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
         actions={
-          <>
-            <TouchableOpacity
-              onPress={handleOpenScanQr}
-              accessibilityRole="button"
-              accessibilityLabel="Leer QR"
-              className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
-            >
-              <Ionicons name="scan-outline" size={19} color={palette.blue} />
-            </TouchableOpacity>
-            {/* Igual que en Inicio: abre el selector de usuarios (con "Editar mi perfil") */}
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
-              accessibilityRole="button"
-              accessibilityLabel="Cambiar de usuario o editar mi perfil"
-              className="h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-nanny-placeholder"
-            >
-              {userAvatarUrl ? (
-                <Image source={{ uri: userAvatarUrl }} style={{ width: '100%', height: '100%' }} />
-              ) : (
-                <Ionicons name="person" size={18} color="#ffffff" />
-              )}
-            </TouchableOpacity>
-          </>
+          <TouchableOpacity
+            onPress={handleOpenScanQr}
+            accessibilityRole="button"
+            accessibilityLabel="Leer QR"
+            className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
+          >
+            <Ionicons name="scan-outline" size={19} color={palette.blue} />
+          </TouchableOpacity>
         }
       />
 

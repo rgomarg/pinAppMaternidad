@@ -267,11 +267,11 @@ export default function ProfileScreen() {
                     key={value}
                     onPress={() => setField('profileRole', value)}
                     style={SHADOWS.field}
-                    className={`flex-1 items-center rounded-full py-4 ${selected ? 'bg-nanny-blue' : 'bg-nanny-card'}`}
+                    className={`flex-1 items-center rounded-full py-4 ${selected ? 'bg-nanny-selected' : 'bg-nanny-card'}`}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
                   >
-                    <Text className={`font-figtree text-[16px] ${selected ? 'text-white' : 'text-nanny-text'}`}>{label}</Text>
+                    <Text className={`font-figtree text-[16px] text-nanny-text`}>{label}</Text>
                   </Pressable>
                 );
               })}
