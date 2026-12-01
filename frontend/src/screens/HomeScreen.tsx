@@ -245,7 +245,7 @@ function NoticeCard({ icon, title, message, children }: {
 }
 
 export default function HomeScreen() {
-  const { setSelectedUserId, setSelectedUserRole, isAdmin } = useFamilySelection();
+  const { setSelectedUserId, setSelectedUserRole, selectedUserRole, isAdmin } = useFamilySelection();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
   const [activeUserId, setActiveUserId] = useState<number | null>(null);
   
@@ -910,7 +910,8 @@ export default function HomeScreen() {
 
             {/* Contenido condicionado al rol PRO / Admin */}
             <View className="mt-2">
-              {activeUser?.role === 'PRO' || isAdmin ? (
+              {/* El rol sale del contexto para que se desbloquee al instante tras "Mejorar plan" */}
+              {selectedUserRole === 'PRO' || isAdmin ? (
                 activeChildAge > 6 ? (
                   <NoticeCard
                     icon="information-circle-outline"
@@ -1131,9 +1132,7 @@ export default function HomeScreen() {
                     : 'Descubre recetas saludables y recomendaciones de alimentación adaptadas a su etapa.'}
                 >
                   <TouchableOpacity
-                    onPress={() => {
-                      // Acción futura: abrir modal de suscripción
-                    }}
+                    onPress={() => navigation.navigate('MejorarPlan')}
                     className="mt-4 flex-row items-center rounded-full bg-nanny-blue px-5 py-2.5 active:opacity-80"
                   >
                     <Ionicons name="star" size={16} color="white" />

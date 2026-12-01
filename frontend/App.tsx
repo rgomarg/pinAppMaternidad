@@ -13,6 +13,7 @@ import ForoScreen from './src/screens/ForoScreen';
 import ChildRegistrationScreen from './src/screens/ChildRegistrationScreen';
 import CrearEventoScreen from './src/screens/CrearEventoScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import MejorarPlanScreen from './src/screens/MejorarPlanScreen';
 import * as Notifications from 'expo-notifications';
 import { FamilySelectionProvider, useFamilySelection } from './src/context/FamilySelectionContext';
 import { COLORS, FONTS } from './src/theme';
@@ -34,11 +35,7 @@ Notifications.setNotificationHandler({
 });
 
 function TabNavigator() {
-  return (
-    <FamilySelectionProvider>
-      <MainTabs />
-    </FamilySelectionProvider>
-  );
+  return <MainTabs />;
 }
 
 // El administrador no gestiona hijos: se le ocultan Calendario y Familia y solo ve
@@ -143,6 +140,8 @@ export default function App() {
   }
 
   return (
+    // El provider envuelve todo el navegador para que las pantallas del Stack (p. ej. MejorarPlan) accedan al usuario seleccionado
+    <FamilySelectionProvider>
     <NavigationContainer theme={NAV_THEME}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {/* Pestañas principales */}
@@ -156,7 +155,10 @@ export default function App() {
           options={{ presentation: 'modal' }} // Se abre como modal nativo deslizable
         />
         <Stack.Screen name="MiPerfil" component={ProfileScreen} />
+        {/* Mejorar plan a PRO (sin pasarela de pago todavía) */}
+        <Stack.Screen name="MejorarPlan" component={MejorarPlanScreen} />
       </Stack.Navigator>
     </NavigationContainer>
+    </FamilySelectionProvider>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
+import { useNavigation } from "@react-navigation/native";
 import { forumApi } from "../../api/forum";
 
 // Resumen con IA de un hilo del foro (solo usuarios PRO).
@@ -195,6 +196,12 @@ export function SummaryCard({ state }: { state: SummaryState }) {
 // Aviso para usuarios no PRO al pulsar "Resumen"
 export function ProUpgradeModal({ state }: { state: SummaryState }) {
   const { showUpgrade, closeUpgrade } = state;
+  const navigation = useNavigation<any>();
+
+  const goToUpgrade = () => {
+    closeUpgrade();
+    navigation.navigate("MejorarPlan");
+  };
 
   return (
     <Modal
@@ -226,7 +233,7 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
             los puntos clave de cada hilo del foro.
           </Text>
           <TouchableOpacity
-            onPress={closeUpgrade}
+            onPress={goToUpgrade}
             style={{ backgroundColor: PRO_COLOR }}
             className="mt-5 w-full flex-row items-center justify-center rounded-2xl py-3"
             accessibilityRole="button"

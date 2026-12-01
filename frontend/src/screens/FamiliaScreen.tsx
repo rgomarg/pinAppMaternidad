@@ -1324,7 +1324,7 @@ function ChildProfileScreen() {
           <HealthHistory key={historyKey} childId={data.id} />
         ) : (
           <HealthHistoryLocked
-            onUpgrade={() => Alert.alert('Plan PRO', 'La mejora de plan estará disponible próximamente.')}
+            onUpgrade={() => navigation.navigate('MejorarPlan')}
           />
         )}
       </ScrollView>
