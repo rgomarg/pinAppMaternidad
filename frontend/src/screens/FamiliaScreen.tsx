@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -48,6 +48,8 @@ import HealthHistory, { HealthHistoryLocked } from '../components/HealthHistory'
 import { COLORS, SHADOWS } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
+import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
+import { CollapseResetContext, PAGE, ShowMoreButton, useVisibleCount } from '../components/ShowMore';
 
 type Child = {
   id: number;
@@ -185,6 +187,8 @@ function Header({
 // Foto del menor (Child.avatarUrl) con anillo de color; sin foto, la inicial
 // ringColor: null para el círculo gris liso del mockup (sin anillo)
 function Avatar({ child, size = 72, ringColor = COLORS.primarySoft }: { child: Child; size?: number; ringColor?: string | null }) {
+  const penguin = getPenguinAvatar(child.avatarUrl);
+  if (penguin) return <PenguinAvatarArt avatar={penguin} size={size} />;
   return (
     <View
       style={{ width: size, height: size, borderRadius: size / 2, borderColor: ringColor ?? undefined, borderWidth: ringColor ? 3 : 0 }}
@@ -276,6 +280,42 @@ function getAge(birthDate: string) {
 
 
 
+// Borra un registro del backend (vacuna, enfermedad, medicamento o condición)
+const deleteRecord = (path: string, id: number) => async () => {
+  const response = await fetch(`${API_URL}/${path}/${id}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error();
+};
+
+// Las alergias viven en el campo Child.allergies (JSON): se borra quitándola de la lista
+const deleteAllergyRecord = (child: { id: number; allergies?: string | null }, name: string) => async () => {
+  const remaining = allergyRecords(child.allergies).filter((item) => item.name !== name);
+  const response = await fetch(`${API_URL}/child/${child.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ allergies: JSON.stringify(remaining) }),
+  });
+  if (!response.ok) throw new Error();
+};
+
+// Pide confirmación y elimina; onDeleted se llama cuando ya está borrado
+function confirmDeleteItem(title: string, onDelete: () => Promise<void>, onDeleted: () => void | Promise<void>) {
+  Alert.alert('Eliminar', `¿Seguro que quieres eliminar "${title}"?`, [
+    { text: 'Cancelar', style: 'cancel' },
+    {
+      text: 'Eliminar',
+      style: 'destructive',
+      onPress: async () => {
+        try {
+          await onDelete();
+          await onDeleted();
+        } catch {
+          Alert.alert('Error', 'No se pudo eliminar.');
+        }
+      },
+    },
+  ]);
+}
+
 // Confirma y elimina un hijo; onDeleted se llama cuando el backend ya lo ha borrado.
 function confirmDeleteChild(child: { id: number; name: string }, onDeleted: () => void) {
   Alert.alert(
@@ -355,7 +395,17 @@ function ChildCard({
   }
 
 
-  const openMenu = () => {
+  // Compartir: por QR o guardando una ficha en PDF
+  const openShareMenu = () => {
+    Alert.alert('Compartir a ' + fullName, undefined, [
+      { text: 'Compartir con QR', onPress: onShareQr },
+      { text: 'Guardar en PDF', onPress: () => exportData(child.id) },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  };
+
+  // Tres puntos: editar o eliminar (en fichas compartidas, dejar de verla)
+  const openMoreMenu = () => {
     if (child.isShared) {
       Alert.alert(fullName, `Acceso temporal activo (${remainingMinutes ?? 5} min restantes).`, [
         {
@@ -371,8 +421,6 @@ function ChildCard({
       return;
     }
     Alert.alert(fullName, undefined, [
-      { text: 'Compartir QR', onPress: onShareQr },
-      { text: 'Guardar PDF', onPress: () => exportData(child.id) },
       { text: 'Editar hijo', onPress: onEdit },
       { text: 'Eliminar hijo', style: 'destructive', onPress: () => confirmDeleteChild(child, onDeleted) },
       { text: 'Cancelar', style: 'cancel' },
@@ -382,24 +430,37 @@ function ChildCard({
   return (
     <View className="mb-6 rounded-[28px] bg-nanny-card" style={SHADOWS.card}>
       <View className="overflow-hidden rounded-[28px]">
-        {/* Icono de compartir arriba a la derecha (mockup): abre QR, PDF, editar y eliminar */}
-        <TouchableOpacity
-          onPress={openMenu}
-          disabled={exporting}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel={`Compartir y más opciones de ${fullName}`}
-          className="absolute right-5 top-5 z-10 h-9 w-9 items-center justify-center"
-        >
-          {exporting ? (
-            <ActivityIndicator size="small" color={palette.text} />
-          ) : (
-            <Ionicons name="share-social-outline" size={26} color={palette.text} />
+        {/* Arriba a la derecha: compartir (QR / PDF) y tres puntos (editar / eliminar) */}
+        <View className="absolute right-4 top-5 z-10 flex-row items-center">
+          {!child.isShared && (
+            <TouchableOpacity
+              onPress={openShareMenu}
+              disabled={exporting}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Compartir a ${fullName}`}
+              className="h-9 w-9 items-center justify-center"
+            >
+              {exporting ? (
+                <ActivityIndicator size="small" color={palette.text} />
+              ) : (
+                <Ionicons name="share-social-outline" size={24} color={palette.text} />
+              )}
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
+          <TouchableOpacity
+            onPress={openMoreMenu}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Más opciones de ${fullName}`}
+            className="h-9 w-9 items-center justify-center"
+          >
+            <Ionicons name="ellipsis-vertical" size={22} color={palette.text} />
+          </TouchableOpacity>
+        </View>
         <TouchableOpacity onPress={onPress} activeOpacity={0.8} className="flex-row items-center px-6 pb-2 pt-6">
           <Avatar child={child} size={92} ringColor={null} />
-          <View className="ml-6 flex-1 pr-8">
+          <View className="ml-6 flex-1 pr-16">
             <Text style={{ color: palette.text }} className="font-figtree-medium text-[20px]">{fullName}</Text>
             <Text style={{ color: palette.text }} className="mt-1 font-figtree text-[15px]">
               {getAge(child.birthDate)} años · Sangre {child.bloodGroup || '—'}
@@ -570,15 +631,17 @@ function ChildPickerScreen() {
           />
         ))}
         {userId !== null && (
-          // Botón "+" blanco centrado, como en el mockup
+          // Botón blanco del ancho de las tarjetas de los hijos
           <TouchableOpacity
             onPress={() => navigation.navigate('RegistroHijo', { userId })}
-            className="mt-6 h-14 w-14 items-center justify-center self-center rounded-2xl bg-nanny-card"
-            style={SHADOWS.field}
+            activeOpacity={0.85}
+            className="mt-2 flex-row items-center justify-center rounded-[28px] bg-nanny-card py-4"
+            style={SHADOWS.card}
             accessibilityRole="button"
-            accessibilityLabel="Añadir niño o niña"
+            accessibilityLabel="Añadir un hijo"
           >
-            <Ionicons name="add" size={26} color={palette.text} />
+            <Ionicons name="add" size={22} color={palette.text} />
+            <Text style={{ color: palette.text }} className="ml-1.5 font-figtree-medium text-[17px]">Añadir un hijo</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -586,18 +649,19 @@ function ChildPickerScreen() {
   );
 }
 
-// Cabecera de sección: "Alergias · 3" y "+ Añadir"
+// Sección de la ficha: "Alergias · 3" y "+ Añadir". Enseña 5 elementos y "Ver más" carga 5 más.
 function Section({
   title,
   count,
   onAdd,
-  children,
+  items,
 }: {
   title: string;
   count?: string | number;
   onAdd?: () => void;
-  children: React.ReactNode;
+  items: React.ReactNode[];
 }) {
+  const [visible, setVisible] = useVisibleCount();
   return (
     <View className="mb-8">
       <View className="mb-3 flex-row items-center justify-between">
@@ -613,20 +677,40 @@ function Section({
           </TouchableOpacity>
         )}
       </View>
-      {children}
+      {items.slice(0, visible)}
+      {items.length > visible && <ShowMoreButton onPress={() => setVisible((current) => current + PAGE)} />}
     </View>
+  );
+}
+
+// Tres puntos de una fila: abre la confirmación para eliminarla
+function RowMoreButton({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className="ml-2 h-8 w-7 items-center justify-center self-center"
+    >
+      <Ionicons name="ellipsis-vertical" size={20} color={palette.muted} />
+    </TouchableOpacity>
   );
 }
 
 // Fila blanca de la ficha (alergia, vacuna, condición, medicamento)
 function RowCard({
   onPress,
+  onMore,
+  moreLabel = 'Más opciones',
   disabled,
   accessibilityLabel,
   children,
   align = 'center',
 }: {
   onPress?: () => void;
+  onMore?: () => void;
+  moreLabel?: string;
   disabled?: boolean;
   accessibilityLabel?: string;
   children: React.ReactNode;
@@ -643,9 +727,7 @@ function RowCard({
       style={[SHADOWS.card, { minHeight: 70 }]}
     >
       <View className="flex-1 flex-row items-center">{children}</View>
-      {onPress && !disabled && (
-        <Ionicons name="chevron-forward" size={16} color={palette.muted} style={{ marginLeft: 8, alignSelf: 'center' }} />
-      )}
+      {onMore && !disabled && <RowMoreButton onPress={onMore} label={moreLabel} />}
     </TouchableOpacity>
   );
 }
@@ -997,6 +1079,13 @@ function ChildProfileScreen() {
   const { selectedUserRole } = useFamilySelection();
   const canSeeHistory = selectedUserRole === 'PRO' || selectedUserRole === 'ADMIN';
   const [historyKey, setHistoryKey] = useState(0);
+  // Al salir de la pestaña Familia las listas vuelven a enseñar solo 5 elementos
+  const [collapseKey, setCollapseKey] = useState(0);
+  useEffect(() => {
+    const tabNavigation = navigation.getParent();
+    if (!tabNavigation) return;
+    return tabNavigation.addListener('blur', () => setCollapseKey((key) => key + 1));
+  }, [navigation]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -1043,7 +1132,7 @@ function ChildProfileScreen() {
   );
   useFocusEffect(useCallback(() => { loadDashboard(); }, [loadDashboard]));
 
-  if (loading || !data) {
+  if (!data) {
     return <Shell><ActivityIndicator size="large" color={palette.blue} style={{ flex: 1 }} /></Shell>;
   }
 
@@ -1053,55 +1142,12 @@ function ChildProfileScreen() {
   const applied = data.vaccines.filter((vaccine) => vaccine.appliedAt).length;
   const openForm = (screen: string) => navigation.navigate(screen, { child: data });
 
-  // Menú con las acciones de un elemento (alergia, vacuna, condición o medicamento)
-  const itemMenu = (title: string, onEdit: () => void, onDelete: () => Promise<void>) => {
-    if (isShared) return;
-    Alert.alert(title, undefined, [
-      { text: 'Editar', onPress: onEdit },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: () => {
-          Alert.alert('Eliminar', `¿Seguro que quieres eliminar "${title}"?`, [
-            { text: 'Cancelar', style: 'cancel' },
-            {
-              text: 'Eliminar',
-              style: 'destructive',
-              onPress: async () => {
-                try {
-                  await onDelete();
-                  await loadDashboard();
-                } catch {
-                  Alert.alert('Error', 'No se pudo eliminar.');
-                }
-              },
-            },
-          ]);
-        },
-      },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
-  };
-
-  const deleteRecord = (path: string, id: number) => async () => {
-    const response = await fetch(`${API_URL}/${path}/${id}`, { method: 'DELETE' });
-    if (!response.ok) throw new Error();
-  };
-
-  const deleteAllergy = (name: string) => async () => {
-    const remaining = allergyRecords(data.allergies).filter((item) => item.name !== name);
-    const response = await fetch(`${API_URL}/child/${data.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ allergies: JSON.stringify(remaining) }),
-    });
-    if (!response.ok) throw new Error();
-  };
-
+  // Al tocar un elemento se abre directamente su edición; los tres puntos permiten eliminarlo
   const editItem = (screen: string, item: unknown) => navigation.navigate(screen, { child: data, item });
+  const askDelete = (title: string, onDelete: () => Promise<void>) => () =>
+    confirmDeleteItem(title, onDelete, loadDashboard);
 
   const editChild = () => navigation.navigate('RegistroHijo', { child: data });
-
 
   const allergies = allergyRecords(data.allergies);
   // Vacunas en orden cronológico: primero las aplicadas y al final las pendientes
@@ -1110,222 +1156,241 @@ function ChildProfileScreen() {
     ...data.vaccines.filter((v) => !v.appliedAt).sort((a, b) => new Date(a.scheduledFor || 0).getTime() - new Date(b.scheduledFor || 0).getTime()),
   ];
 
-  return (
-    <Shell>
-      <Header
-        title={data.name}
-        backLabel="Familia"
-        onBack={() => navigation.navigate('ChildPicker')}
-        action={isShared ? (
-          <TouchableOpacity
-            onPress={async () => {
-              await removeSharedChild(data.id, userId);
-              navigation.navigate('ChildPicker');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Dejar de ver a ${fullName}`}
-            className="flex-row items-center"
-          >
-            <Ionicons name="close-circle-outline" size={18} color={COLORS.danger} />
-            <Text style={{ color: COLORS.danger }} className="ml-1 font-figtree-medium text-[16px]">Quitar</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            onPress={editChild}
-            accessibilityRole="button"
-            accessibilityLabel={`Editar a ${fullName}`}
-            className="flex-row items-center"
-          >
-            <Ionicons name="create-outline" size={19} color={palette.text} />
-            <Text style={{ color: palette.text }} className="ml-1.5 font-figtree-medium text-[16px]">Editar</Text>
-          </TouchableOpacity>
-        )}
-      />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 48 }}>
-        {/* Tarjeta del menor */}
-        <View className="mb-8 flex-row items-center rounded-[28px] bg-nanny-card px-5 py-5" style={SHADOWS.card}>
-          <Avatar child={data} size={92} ringColor={null} />
-          <View className="ml-6 flex-1">
-            <Text style={{ color: palette.text }} className="font-figtree-medium text-[24px]">{fullName}</Text>
-            <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">
-              {getAge(data.birthDate)} años · {formatDayLong(data.birthDate)}
-            </Text>
-            <View className="mt-2 flex-row flex-wrap gap-2">
-              {data.bloodGroup && (
-                <View className="rounded-full bg-nanny-soft px-3 py-0.5">
-                  <Text style={{ color: COLORS.primaryDark }} className="font-figtree-medium text-[12px] uppercase tracking-wide">
-                    Sangre {data.bloodGroup}
-                  </Text>
-                </View>
-              )}
-              {isShared && remainingMinutes !== null && (
-                <View className="rounded-full bg-nanny-soft px-3 py-0.5">
-                  <Text style={{ color: palette.blue }} className="font-figtree-medium text-[12px]">
-                    Solo lectura · {remainingMinutes} min
-                  </Text>
-                </View>
-              )}
-            </View>
-          </View>
+  const allergyRows = allergies.map((allergy) => {
+    const severity = SEVERITY_STYLES[allergy.severity];
+    return (
+      <RowCard
+        key={allergy.name}
+        disabled={isShared}
+        onPress={() => editItem('AddAllergy', allergy)}
+        onMore={askDelete(allergy.name, deleteAllergyRecord(data, allergy.name))}
+        moreLabel={`Eliminar alergia ${allergy.name}`}
+        accessibilityLabel={`Alergia ${allergy.name}, gravedad ${allergy.severity}`}
+      >
+        <View style={{ backgroundColor: severity.bg }} className="mr-4 rounded-full px-2.5 py-1">
+          <Text style={{ color: severity.color }} className="font-figtree-medium text-[13px]">{severity.label}</Text>
         </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{allergy.name}</Text>
+          {allergy.notes ? (
+            <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]" numberOfLines={2}>
+              {allergy.notes}
+            </Text>
+          ) : null}
+        </View>
+      </RowCard>
+    );
+  });
 
-        <Section title="Alergias" count={allergies.length} onAdd={isShared ? undefined : () => openForm('AddAllergy')}>
-          {allergies.map((allergy) => {
-            const severity = SEVERITY_STYLES[allergy.severity];
-            return (
-              <RowCard
-                key={allergy.name}
-                disabled={isShared}
-                onPress={() => itemMenu(allergy.name, () => editItem('AddAllergy', allergy), deleteAllergy(allergy.name))}
-                accessibilityLabel={`Alergia ${allergy.name}, gravedad ${allergy.severity}`}
-              >
-                <View style={{ backgroundColor: severity.bg }} className="mr-4 rounded-full px-2.5 py-1">
-                  <Text style={{ color: severity.color }} className="font-figtree-medium text-[13px]">{severity.label}</Text>
-                </View>
-                <View className="flex-1">
-                  <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{allergy.name}</Text>
-                  {allergy.notes ? (
-                    <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]" numberOfLines={2}>
-                      {allergy.notes}
-                    </Text>
-                  ) : null}
-                </View>
-              </RowCard>
-            );
-          })}
-        </Section>
-
-        <Section
-          title="Vacunas"
-          count={`${applied}/${data.vaccines.length} aplicadas`}
-          onAdd={isShared ? undefined : () => openForm('AddVaccine')}
+  const vaccineRows = vaccinesInOrder.map((vaccine) => {
+    const done = !!vaccine.appliedAt;
+    const showNext = !!vaccine.scheduledFor && (!done || new Date(vaccine.scheduledFor) > new Date());
+    const details = [done ? formatDayShort(vaccine.appliedAt!) : null, vaccine.lot ? `Lote ${vaccine.lot}` : null]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <RowCard
+        key={vaccine.id}
+        disabled={isShared}
+        onPress={() => editItem('AddVaccine', vaccine)}
+        onMore={askDelete(vaccine.name, deleteRecord('vaccine', vaccine.id))}
+        moreLabel={`Eliminar vacuna ${vaccine.name}`}
+      >
+        <View
+          style={{ backgroundColor: done ? VACCINE_DONE : VACCINE_PENDING }}
+          className="mr-4 h-6 w-6 items-center justify-center rounded-full"
         >
-          {vaccinesInOrder.map((vaccine) => {
-            const done = !!vaccine.appliedAt;
-            const showNext = !!vaccine.scheduledFor && (!done || new Date(vaccine.scheduledFor) > new Date());
-            const details = [done ? formatDayShort(vaccine.appliedAt!) : null, vaccine.lot ? `Lote ${vaccine.lot}` : null]
-              .filter(Boolean)
-              .join(' · ');
-            return (
-              <RowCard
-                key={vaccine.id}
-                disabled={isShared}
-                onPress={() => itemMenu(vaccine.name, () => editItem('AddVaccine', vaccine), deleteRecord('vaccine', vaccine.id))}
-              >
-                <View
-                  style={{ backgroundColor: done ? VACCINE_DONE : VACCINE_PENDING }}
-                  className="mr-4 h-6 w-6 items-center justify-center rounded-full"
-                >
-                  <Ionicons name={done ? 'checkmark' : 'time-outline'} size={done ? 15 : 14} color="#ffffff" />
-                </View>
-                <View className="flex-1">
-                  <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{vaccine.name}</Text>
-                  {done ? (
-                    details ? <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]">{details}</Text> : null
-                  ) : (
-                    <Text style={{ color: '#C2577A' }} className="mt-0.5 font-figtree text-[12px]">Pendiente</Text>
-                  )}
-                  {showNext && (
-                    <Text style={{ color: palette.blue }} className="mt-1 font-figtree-medium text-[12px]">
-                      Próxima: {formatDayShort(vaccine.scheduledFor!)}
-                    </Text>
-                  )}
-                </View>
-              </RowCard>
-            );
-          })}
-        </Section>
+          <Ionicons name={done ? 'checkmark' : 'time-outline'} size={done ? 15 : 14} color="#ffffff" />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{vaccine.name}</Text>
+          {done ? (
+            details ? <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]">{details}</Text> : null
+          ) : (
+            <Text style={{ color: '#C2577A' }} className="mt-0.5 font-figtree text-[12px]">Pendiente</Text>
+          )}
+          {showNext && (
+            <Text style={{ color: palette.blue }} className="mt-1 font-figtree-medium text-[12px]">
+              Próxima: {formatDayShort(vaccine.scheduledFor!)}
+            </Text>
+          )}
+        </View>
+      </RowCard>
+    );
+  });
 
-        <Section
-          title="Condiciones"
-          count={data.conditions.length + data.diseases.length}
-          onAdd={isShared ? undefined : () => openForm('AddCondition')}
+  const conditionRows = [
+    ...data.diseases.map((disease) => (
+      <RowCard
+        key={`disease-${disease.id}`}
+        disabled={isShared}
+        onPress={() => editItem('AddCondition', disease)}
+        onMore={askDelete(disease.name, deleteRecord('disease', disease.id))}
+        moreLabel={`Eliminar condición ${disease.name}`}
+      >
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{disease.name}</Text>
+          {disease.diagnosticatedAge && (
+            <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]">
+              Diagnosticada: {formatMonthYearCap(disease.diagnosticatedAge)}
+            </Text>
+          )}
+          {disease.description ? (
+            <Text style={{ color: palette.muted }} className="mt-1 font-figtree text-[12px]">{disease.description}</Text>
+          ) : null}
+        </View>
+      </RowCard>
+    )),
+    // Las condiciones registradas (síntomas) no tienen pantalla de edición: solo se pueden eliminar
+    ...data.conditions.map((condition) => {
+      const title = condition.description || condition.desciption || 'Condición registrada';
+      return (
+        <RowCard
+          key={`condition-${condition.id}`}
+          disabled={isShared}
+          onMore={askDelete(title, deleteRecord('condition', condition.id))}
+          moreLabel={`Eliminar condición ${title}`}
         >
-          {data.diseases.map((disease) => (
-            <RowCard
-              key={`disease-${disease.id}`}
-              disabled={isShared}
-              onPress={() => itemMenu(disease.name, () => editItem('AddCondition', disease), deleteRecord('disease', disease.id))}
+          <View className="flex-1">
+            <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{title}</Text>
+            <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]">
+              Registrada: {formatMonthYearCap(condition.timestamp)}
+            </Text>
+          </View>
+        </RowCard>
+      );
+    }),
+  ];
+
+  const medicineRows = data.medicine.map((medicine) => {
+    const active = isMedicineActive(medicine);
+    const doseLine = [medicine.dosage, frequencyLabel(medicine.intervalHours)].filter(Boolean).join(' · ');
+    const schedule = scheduleLabel(medicine.instructions);
+    return (
+      <TouchableOpacity
+        key={medicine.id}
+        disabled={isShared}
+        activeOpacity={0.7}
+        onPress={() => editItem('AddMedicine', medicine)}
+        className="mb-2.5 flex-row rounded-[22px] bg-nanny-card px-4 py-4"
+        style={SHADOWS.card}
+      >
+        <View
+          style={{ backgroundColor: active ? VACCINE_PENDING : '#C4C4C4' }}
+          className="mr-3.5 mt-2 h-2 w-2 rounded-full"
+        />
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{medicine.name}</Text>
+          {doseLine ? <Text style={{ color: palette.muted }} className="mt-1 font-figtree text-[14px]">{doseLine}</Text> : null}
+          {schedule ? <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">{schedule}</Text> : null}
+          {medicine.startDate ? (
+            <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">
+              Desde: {formatDayCap(medicine.startDate)}
+            </Text>
+          ) : null}
+        </View>
+        <View className="flex-row items-start">
+          <View className={`rounded-full px-2.5 py-0.5 ${active ? 'bg-nanny-soft' : 'bg-[#EEEEEC]'}`}>
+            <Text style={{ color: active ? COLORS.primaryDark : palette.muted }} className="font-figtree-medium text-[13px]">
+              {active ? 'Activo' : 'Finalizado'}
+            </Text>
+          </View>
+          {!isShared && (
+            <RowMoreButton
+              onPress={askDelete(medicine.name, deleteRecord('medicine', medicine.id))}
+              label={`Eliminar medicamento ${medicine.name}`}
+            />
+          )}
+        </View>
+      </TouchableOpacity>
+    );
+  });
+
+  return (
+    <CollapseResetContext.Provider value={collapseKey}>
+      <Shell>
+        <Header
+          title={data.name}
+          backLabel="Familia"
+          onBack={() => navigation.navigate('ChildPicker')}
+          action={isShared ? (
+            <TouchableOpacity
+              onPress={async () => {
+                await removeSharedChild(data.id, userId);
+                navigation.navigate('ChildPicker');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Dejar de ver a ${fullName}`}
+              className="flex-row items-center"
             >
-              <View className="flex-1">
-                <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{disease.name}</Text>
-                {disease.diagnosticatedAge && (
-                  <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]">
-                    Diagnosticada: {formatMonthYearCap(disease.diagnosticatedAge)}
-                  </Text>
-                )}
-                {disease.description ? (
-                  <Text style={{ color: palette.muted }} className="mt-1 font-figtree text-[12px]">{disease.description}</Text>
-                ) : null}
-              </View>
-            </RowCard>
-          ))}
-          {data.conditions.map((condition) => (
-            <RowCard key={condition.id}>
-              <View className="flex-1">
-                <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">
-                  {condition.description || condition.desciption || 'Condición registrada'}
-                </Text>
-                <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[12px]">
-                  Registrada: {formatMonthYearCap(condition.timestamp)}
-                </Text>
-              </View>
-            </RowCard>
-          ))}
-        </Section>
-
-        <Section title="Medicamentos" count={data.medicine.length} onAdd={isShared ? undefined : () => openForm('AddMedicine')}>
-          {data.medicine.map((medicine) => {
-            const active = isMedicineActive(medicine);
-            const doseLine = [medicine.dosage, frequencyLabel(medicine.intervalHours)].filter(Boolean).join(' · ');
-            const schedule = scheduleLabel(medicine.instructions);
-            return (
-              <TouchableOpacity
-                key={medicine.id}
-                disabled={isShared}
-                activeOpacity={0.7}
-                onPress={() => itemMenu(medicine.name, () => editItem('AddMedicine', medicine), deleteRecord('medicine', medicine.id))}
-                className="mb-2.5 flex-row rounded-[22px] bg-nanny-card px-4 py-4"
-                style={SHADOWS.card}
-              >
-                <View
-                  style={{ backgroundColor: active ? VACCINE_PENDING : '#C4C4C4' }}
-                  className="mr-3.5 mt-2 h-2 w-2 rounded-full"
-                />
-                <View className="flex-1">
-                  <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{medicine.name}</Text>
-                  {doseLine ? <Text style={{ color: palette.muted }} className="mt-1 font-figtree text-[14px]">{doseLine}</Text> : null}
-                  {schedule ? <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">{schedule}</Text> : null}
-                  {medicine.startDate ? (
-                    <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">
-                      Desde: {formatDayCap(medicine.startDate)}
-                    </Text>
-                  ) : null}
-                </View>
-                <View className="flex-row items-start">
-                  <View className={`rounded-full px-2.5 py-0.5 ${active ? 'bg-nanny-soft' : 'bg-[#EEEEEC]'}`}>
-                    <Text style={{ color: active ? COLORS.primaryDark : palette.muted }} className="font-figtree-medium text-[13px]">
-                      {active ? 'Activo' : 'Finalizado'}
+              <Ionicons name="close-circle-outline" size={18} color={COLORS.danger} />
+              <Text style={{ color: COLORS.danger }} className="ml-1 font-figtree-medium text-[16px]">Quitar</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={editChild}
+              accessibilityRole="button"
+              accessibilityLabel={`Editar a ${fullName}`}
+              className="flex-row items-center"
+            >
+              <Ionicons name="create-outline" size={19} color={palette.text} />
+              <Text style={{ color: palette.text }} className="ml-1.5 font-figtree-medium text-[16px]">Editar</Text>
+            </TouchableOpacity>
+          )}
+        />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 48 }}>
+          {/* Tarjeta del menor */}
+          <View className="mb-8 flex-row items-center rounded-[28px] bg-nanny-card px-5 py-5" style={SHADOWS.card}>
+            <Avatar child={data} size={92} ringColor={null} />
+            <View className="ml-6 flex-1">
+              <Text style={{ color: palette.text }} className="font-figtree-medium text-[24px]">{fullName}</Text>
+              <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">
+                {getAge(data.birthDate)} años · {formatDayLong(data.birthDate)}
+              </Text>
+              <View className="mt-2 flex-row flex-wrap gap-2">
+                {data.bloodGroup && (
+                  <View className="rounded-full bg-nanny-soft px-3 py-0.5">
+                    <Text style={{ color: COLORS.primaryDark }} className="font-figtree-medium text-[12px] uppercase tracking-wide">
+                      Sangre {data.bloodGroup}
                     </Text>
                   </View>
-                  {!isShared && (
-                    <Ionicons name="chevron-forward" size={16} color={palette.muted} style={{ marginLeft: 8, marginTop: 3 }} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </Section>
+                )}
+                {isShared && remainingMinutes !== null && (
+                  <View className="rounded-full bg-nanny-soft px-3 py-0.5">
+                    <Text style={{ color: palette.blue }} className="font-figtree-medium text-[12px]">
+                      Solo lectura · {remainingMinutes} min
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
 
-        {canSeeHistory ? (
-          <HealthHistory key={historyKey} childId={data.id} />
-        ) : (
-          <HealthHistoryLocked
-            onUpgrade={() => navigation.navigate('MejorarPlan')}
+          <Section title="Alergias" count={allergies.length} onAdd={isShared ? undefined : () => openForm('AddAllergy')} items={allergyRows} />
+          <Section
+            title="Vacunas"
+            count={`${applied}/${data.vaccines.length} aplicadas`}
+            onAdd={isShared ? undefined : () => openForm('AddVaccine')}
+            items={vaccineRows}
           />
-        )}
-      </ScrollView>
-    </Shell>
+          <Section
+            title="Condiciones"
+            count={data.conditions.length + data.diseases.length}
+            onAdd={isShared ? undefined : () => openForm('AddCondition')}
+            items={conditionRows}
+          />
+          <Section title="Medicamentos" count={data.medicine.length} onAdd={isShared ? undefined : () => openForm('AddMedicine')} items={medicineRows} />
+
+          {canSeeHistory ? (
+            <HealthHistory refreshKey={historyKey} childId={data.id} />
+          ) : (
+            <HealthHistoryLocked
+              onUpgrade={() => navigation.navigate('MejorarPlan')}
+            />
+          )}
+        </ScrollView>
+      </Shell>
+    </CollapseResetContext.Provider>
   );
 }
 
@@ -1446,21 +1511,67 @@ function DateField({
   );
 }
 
-// Cabecera de los formularios (mockup): "Cancelar" · título · "Guardar" sobre el degradado
-function FormHeader({ title, onCancel, onSave, saving }: { title: string; onCancel: () => void; onSave: () => void; saving: boolean }) {
+// Cabecera de los formularios: "Cancelar" · título · tres puntos (eliminar, solo al editar) y "Guardar".
+// "Guardar" aparece en gris y no hace nada mientras no se haya cambiado el formulario.
+function FormHeader({
+  title,
+  onCancel,
+  onSave,
+  onDelete,
+  saving,
+  dirty,
+}: {
+  title: string;
+  onCancel: () => void;
+  onSave: () => void;
+  onDelete?: () => void;
+  saving: boolean;
+  dirty: boolean;
+}) {
+  const canSave = dirty && !saving;
   return (
     <View className="flex-row items-center justify-between px-6 pb-3 pt-5">
-      <TouchableOpacity onPress={onCancel} className="min-w-[80px]" accessibilityRole="button">
+      <TouchableOpacity onPress={onCancel} className="min-w-[100px]" accessibilityRole="button">
         <Text style={{ color: palette.text }} className="font-figtree text-[16px]">Cancelar</Text>
       </TouchableOpacity>
       <Text style={{ color: palette.text }} className="flex-1 text-center font-figtree-medium text-[22px]" numberOfLines={1}>
         {title}
       </Text>
-      <TouchableOpacity onPress={onSave} disabled={saving} className="min-w-[80px] items-end" accessibilityRole="button">
-        <Text style={{ color: saving ? COLORS.subtle : palette.text }} className="font-figtree-medium text-[16px]">Guardar</Text>
-      </TouchableOpacity>
+      <View className="min-w-[100px] flex-row items-center justify-end">
+        {onDelete && (
+          <TouchableOpacity
+            onPress={onDelete}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel="Más opciones: eliminar"
+            className="mr-3 h-8 w-7 items-center justify-center"
+          >
+            <Ionicons name="ellipsis-vertical" size={20} color={palette.text} />
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          onPress={onSave}
+          disabled={!canSave}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canSave }}
+        >
+          <Text style={{ color: canSave ? palette.text : COLORS.disabled }} className="font-figtree-medium text-[16px]">Guardar</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
+}
+
+// Detecta cambios respecto al estado inicial del formulario: compara una "foto" de sus valores
+function useFormDirty(values: unknown) {
+  const snapshot = JSON.stringify(values);
+  const initial = useRef(snapshot);
+  return snapshot !== initial.current;
+}
+
+// Confirma y elimina el elemento que se está editando; al terminar vuelve a la ficha
+function confirmDeleteFromForm(title: string, onDelete: () => Promise<void>, goBack: () => void) {
+  confirmDeleteItem(title, onDelete, goBack);
 }
 
 function FormLayout({
@@ -1468,19 +1579,23 @@ function FormLayout({
   child,
   children,
   onSave,
+  onDelete,
   saving,
+  dirty,
 }: {
   title: string;
   child: Child;
   children: React.ReactNode;
   onSave: () => void;
+  onDelete?: () => void;
   saving: boolean;
+  dirty: boolean;
 }) {
   const navigation = useNavigation<any>();
   const scrollViewRef = useRef<ScrollViewInstance | null>(null);
   return (
     <Shell>
-      <FormHeader title={title} onCancel={() => navigation.goBack()} onSave={onSave} saving={saving} />
+      <FormHeader title={title} onCancel={() => navigation.goBack()} onSave={onSave} onDelete={onDelete} saving={saving} dirty={dirty} />
       <KeyboardAvoidingView
         behavior="height"
         keyboardVerticalOffset={0}
@@ -1515,6 +1630,7 @@ function AddVaccineScreen() {
   const [scheduledFor, setScheduledFor] = useState<Date | null>(item?.scheduledFor ? new Date(item.scheduledFor) : null);
   const [lot, setLot] = useState('');
   const [saving, setSaving] = useState(false);
+  const dirty = useFormDirty({ name, applied, appliedAt, scheduledFor, lot });
 
   const handleSetApplied = (value: boolean) => {
     setApplied(value);
@@ -1556,7 +1672,14 @@ function AddVaccineScreen() {
   };
 
   return (
-    <FormLayout title={item ? 'Editar vacuna' : 'Nueva vacuna'} child={child} onSave={save} saving={saving}>
+    <FormLayout
+      title={item ? 'Editar vacuna' : 'Nueva vacuna'}
+      child={child}
+      onSave={save}
+      saving={saving}
+      dirty={dirty}
+      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteRecord('vaccine', item.id), () => navigation.goBack()) : undefined}
+    >
       <Field label="Nombre *" placeholder="Ej. Triple vírica" value={name} onChangeText={setName} />
       <Text style={{ color: palette.text }} className="mb-3 font-figtree-medium text-[17px]">Estado *</Text>
       <View className="mb-6 flex-row gap-4">
@@ -1596,6 +1719,7 @@ function AddAllergyScreen() {
   const [severity, setSeverity] = useState<AllergySeverity>(item?.severity ?? 'moderada');
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [saving, setSaving] = useState(false);
+  const dirty = useFormDirty({ name, severity, notes });
 
   const save = async () => {
     const allergy = name.trim();
@@ -1627,7 +1751,14 @@ function AddAllergyScreen() {
   };
 
   return (
-    <FormLayout title={item ? 'Editar alergia' : 'Nueva alergia'} child={child} onSave={save} saving={saving}>
+    <FormLayout
+      title={item ? 'Editar alergia' : 'Nueva alergia'}
+      child={child}
+      onSave={save}
+      saving={saving}
+      dirty={dirty}
+      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteAllergyRecord(child, item.name), () => navigation.goBack()) : undefined}
+    >
       <Field label="Nombre *" placeholder="Ej. Frutos secos" value={name} onChangeText={setName} />
       <Text style={{ color: palette.text }} className="mb-3 font-figtree-medium text-[17px]">Gravedad *</Text>
       <View className="mb-6 flex-row gap-3">
@@ -1664,6 +1795,7 @@ function AddConditionScreen() {
   const [date, setDate] = useState<Date | null>(item?.diagnosticatedAge ? new Date(item.diagnosticatedAge) : null);
   const [notes, setNotes] = useState(item?.description ?? '');
   const [saving, setSaving] = useState(false);
+  const dirty = useFormDirty({ name, date, notes });
 
   const save = async () => {
     if (!name.trim()) return Alert.alert('Falta información', 'Introduce el nombre de la condición.');
@@ -1690,7 +1822,14 @@ function AddConditionScreen() {
   };
 
   return (
-    <FormLayout title={item ? 'Editar condición' : 'Nueva condición'} child={child} onSave={save} saving={saving}>
+    <FormLayout
+      title={item ? 'Editar condición' : 'Nueva condición'}
+      child={child}
+      onSave={save}
+      saving={saving}
+      dirty={dirty}
+      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteRecord('disease', item.id), () => navigation.goBack()) : undefined}
+    >
       <Field label="Nombre *" placeholder="Ej. Asma leve" value={name} onChangeText={setName} />
       <DateField label="Fecha de diagnóstico *" value={date} onChange={setDate} />
       <Field label="Notas y seguimiento" placeholder="Tratamiento, especialista o indicaciones relevantes" value={notes} onChangeText={setNotes} multiline scrollIntoViewOnFocus />
@@ -1709,6 +1848,7 @@ function AddMedicineScreen() {
   const [startDate, setStartDate] = useState<Date | null>(item?.startDate ? new Date(item.startDate) : null);
   const [times, setTimes] = useState(item?.instructions?.replace(/^Horarios:\s*/, '') ?? '');
   const [saving, setSaving] = useState(false);
+  const dirty = useFormDirty({ name, dosage, frequency, startDate, times });
 
   const save = async () => {
     const trimmedName = name.trim();
@@ -1745,7 +1885,14 @@ function AddMedicineScreen() {
   };
 
   return (
-    <FormLayout title={item ? 'Editar medicamento' : 'Nuevo medicamento'} child={child} onSave={save} saving={saving}>
+    <FormLayout
+      title={item ? 'Editar medicamento' : 'Nuevo medicamento'}
+      child={child}
+      onSave={save}
+      saving={saving}
+      dirty={dirty}
+      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteRecord('medicine', item.id), () => navigation.goBack()) : undefined}
+    >
       <Field label="Nombre del medicamento *" placeholder="Ej. Loratadina 5 mg" value={name} onChangeText={setName} />
       <View className="flex-row gap-3">
         <View className="flex-1"><Field label="Dosis *" placeholder="Ej. 5 ml" value={dosage} onChangeText={setDosage} tooltip="Indica la cantidad por toma, con su unidad. Ej: 2.5 ml, 1 comprimido, 5 gotas." /></View>

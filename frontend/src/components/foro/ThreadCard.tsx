@@ -22,7 +22,7 @@ export default function ThreadCard({ thread, onPress }: Props) {
       style={SHADOWS.card}
       accessibilityRole="button"
     >
-      <Text className="font-figtree-medium text-[20px] leading-[25px] text-nanny-text">{thread.title}</Text>
+      <Text className="font-figtree-medium text-[20px] leading-[25px] text-nanny-text" numberOfLines={2} ellipsizeMode="tail">{thread.title}</Text>
       <Text className="mt-3 font-figtree text-[15px] leading-[24px] text-nanny-muted" numberOfLines={2}>
         {thread.content}
       </Text>
