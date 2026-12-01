@@ -25,6 +25,17 @@ export async function getUser(id: number): Promise<ProfileUser> {
   return response.json();
 }
 
+// Pasa al usuario del plan gratuito a PRO (todavía sin pasarela de pago)
+export async function upgradeToPro(id: number): Promise<ProfileUser> {
+  const response = await fetch(`${API_URL}/user/${id}/upgrade-pro`, { method: 'POST' });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = Array.isArray(body?.message) ? body.message.join('\n') : body?.message;
+    throw new Error(message ?? 'No se pudo cambiar el plan. Inténtalo de nuevo.');
+  }
+  return body;
+}
+
 export async function updateUser(
   id: number,
   data: ProfileUpdate,

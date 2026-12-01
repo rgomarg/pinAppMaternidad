@@ -16,6 +16,7 @@ import { API_URL } from "../api/config";
 import { allergyRecords, type Allergy } from "../utils/allergies";
 import ScreenBackground from '../components/ScreenBackground';
 import { COLORS, SHADOWS } from '../theme';
+import { getPenguinAvatar, PenguinAvatarArt, PenguinAvatarPicker } from '../components/PenguinAvatar';
 
 // Datos del hijo que recibe el modo edición (los devuelve GET /child/:id).
 type EditableChild = {
@@ -26,6 +27,7 @@ type EditableChild = {
     sex?: "MALE" | "FEMALE" | null;
     bloodGroup?: string | null;
     allergies?: string | null;
+    avatarUrl?: string | null;
 };
 
 type RegistroHijoParams = {
@@ -209,6 +211,8 @@ export default function ChildRegistrationScreen() {
     const [vaccines, setVaccines] = useState<string[]>([]);
     const [medicines, setMedicines] = useState<MedicineDraft[]>([]);
     const [saving, setSaving] = useState(false);
+    const [avatarUrl, setAvatarUrl] = useState<string | null>(editingChild?.avatarUrl ?? null);
+    const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
     const formatDate = (d: Date) =>
         d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -252,6 +256,8 @@ export default function ChildRegistrationScreen() {
                 birthDate: birthDate!.toISOString(),
                 sex,
                 bloodGroup: bloodGroup ?? undefined,
+                // Solo se envía si se ha elegido un avatar (sin elegir se conserva el que hubiera)
+                avatarUrl: getPenguinAvatar(avatarUrl) ? avatarUrl : undefined,
             };
 
             const response = isEditing
@@ -321,6 +327,37 @@ export default function ChildRegistrationScreen() {
                 }}
                 keyboardShouldPersistTaps="handled"
             >
+                {/* Avatar: se toca para elegir uno de los pingüinos */}
+                <View className="mt-6 items-center">
+                    <TouchableOpacity
+                        onPress={() => setAvatarPickerOpen(true)}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cambiar imagen"
+                    >
+                        {getPenguinAvatar(avatarUrl) ? (
+                            <PenguinAvatarArt avatar={getPenguinAvatar(avatarUrl)!} size={104} />
+                        ) : (
+                            <View className="h-[104px] w-[104px] items-center justify-center rounded-full bg-nanny-placeholder">
+                                <Ionicons name="happy-outline" size={44} color="#ffffff" />
+                            </View>
+                        )}
+                        <View
+                            className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full bg-white"
+                            style={SHADOWS.field}
+                        >
+                            <Ionicons name="pencil" size={15} color="#1C1C1E" />
+                        </View>
+                    </TouchableOpacity>
+                    <Text className="mt-2 font-figtree text-[14px] text-nanny-muted">Cambiar imagen</Text>
+                </View>
+                <PenguinAvatarPicker
+                    visible={avatarPickerOpen}
+                    selected={avatarUrl}
+                    onSelect={setAvatarUrl}
+                    onClose={() => setAvatarPickerOpen(false)}
+                />
+
                 <SectionTitle>Datos básicos</SectionTitle>
 
                 <Label>Nombre *</Label>

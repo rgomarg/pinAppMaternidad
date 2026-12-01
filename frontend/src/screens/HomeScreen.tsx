@@ -20,6 +20,8 @@ import Constants from 'expo-constants';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
 import { COLORS, SHADOWS } from '../theme';
+import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
+import ProStar from '../components/ProStar';
 
 
 
@@ -220,7 +222,8 @@ function SubsectionTitle({ children }: { children: React.ReactNode }) {
 
 // Aviso dentro de Recomendaciones (sin acceso PRO o fuera de rango de edad)
 function NoticeCard({ icon, title, message, children }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  // 'pro' muestra la estrella PRO común a toda la app
+  icon: React.ComponentProps<typeof Ionicons>['name'] | 'pro';
   title: string;
   message: string;
   children?: React.ReactNode;
@@ -228,7 +231,7 @@ function NoticeCard({ icon, title, message, children }: {
   return (
     <View className="items-center justify-center rounded-[24px] bg-nanny-card p-5" style={SHADOWS.card}>
       <View className="mb-2.5 h-12 w-12 items-center justify-center rounded-full bg-nanny-soft">
-        <Ionicons name={icon} size={24} color={COLORS.primary} />
+        {icon === 'pro' ? <ProStar size={24} /> : <Ionicons name={icon} size={24} color={COLORS.primary} />}
       </View>
       <Text className="text-center font-figtree-semibold text-body text-nanny-text">{title}</Text>
       <Text className="mt-1 px-2 text-center font-figtree text-[13px] text-nanny-muted">{message}</Text>
@@ -238,7 +241,7 @@ function NoticeCard({ icon, title, message, children }: {
 }
 
 export default function HomeScreen() {
-  const { setSelectedUserId, setSelectedUserRole, isAdmin } = useFamilySelection();
+  const { setSelectedUserId, setSelectedUserRole, selectedUserRole, isAdmin } = useFamilySelection();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
   const [activeUserId, setActiveUserId] = useState<number | null>(null);
   
@@ -727,7 +730,9 @@ export default function HomeScreen() {
                       >
                         {/* Foto del menor (Child.avatarUrl); sin foto se muestra un icono neutro */}
                         <View className="h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-nanny-soft">
-                          {child.avatarUrl ? (
+                          {getPenguinAvatar(child.avatarUrl) ? (
+                            <PenguinAvatarArt avatar={getPenguinAvatar(child.avatarUrl)!} size={24} />
+                          ) : child.avatarUrl ? (
                             <Image source={{ uri: child.avatarUrl }} className="h-full w-full" resizeMode="cover" />
                           ) : (
                             <Ionicons name="happy-outline" size={16} color={COLORS.primary} />
@@ -883,8 +888,9 @@ export default function HomeScreen() {
             {/* Recomendaciones */}
             <View className="mb-3 mt-5 flex-row items-center">
               <SectionTitle>Recomendaciones</SectionTitle>
-              <View className="ml-2.5 rounded-full bg-nanny-card px-2 py-0.5">
-                <Text className="font-figtree-bold text-[11px] tracking-wider text-nanny-blue">PRO</Text>
+              <View className="ml-2.5 flex-row items-center rounded-full bg-nanny-card px-2 py-0.5">
+                <ProStar size={11} />
+                <Text className="ml-1 font-figtree-bold text-[11px] tracking-wider text-nanny-blue">PRO</Text>
               </View>
             </View>
 
@@ -901,7 +907,8 @@ export default function HomeScreen() {
 
             {/* Contenido condicionado al rol PRO / Admin */}
             <View className="mt-2">
-              {activeUser?.role === 'PRO' || isAdmin ? (
+              {/* El rol sale del contexto para que se desbloquee al instante tras "Mejorar plan" */}
+              {selectedUserRole === 'PRO' || isAdmin ? (
                 activeChildAge > 6 ? (
                   <NoticeCard
                     icon="information-circle-outline"
@@ -1115,19 +1122,17 @@ export default function HomeScreen() {
               ) : (
                 /* Aviso para usuarios que no son PRO */
                 <NoticeCard
-                  icon="lock-closed"
+                  icon="pro"
                   title="Función exclusiva para usuarios PRO"
                   message={recomendacionesTab === 'articulos'
                     ? 'Accede a artículos, guías y lecturas recomendadas según la edad y desarrollo de tu hijo.'
                     : 'Descubre recetas saludables y recomendaciones de alimentación adaptadas a su etapa.'}
                 >
                   <TouchableOpacity
-                    onPress={() => {
-                      // Acción futura: abrir modal de suscripción
-                    }}
+                    onPress={() => navigation.navigate('MejorarPlan')}
                     className="mt-4 flex-row items-center rounded-full bg-nanny-blue px-5 py-2.5 active:opacity-80"
                   >
-                    <Ionicons name="star" size={16} color="white" />
+                    <ProStar />
                     <Text className="ml-2 font-figtree-semibold text-body text-white">Hazte PRO</Text>
                   </TouchableOpacity>
                 </NoticeCard>

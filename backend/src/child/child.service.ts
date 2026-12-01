@@ -20,6 +20,7 @@ export class ChildService {
         birthDate: createChildDto.birthDate,
         bloodGroup: createChildDto.bloodGroup,
         allergies: createChildDto.allergies,
+        avatarUrl: createChildDto.avatarUrl,
         parentId: createChildDto.parentId,
         sex: createChildDto.sex,
         measurements:
@@ -109,6 +110,7 @@ export class ChildService {
         birthDate: updateChildDto.birthDate,
         bloodGroup: updateChildDto.bloodGroup,
         allergies: updateChildDto.allergies,
+        avatarUrl: updateChildDto.avatarUrl,
         sex: updateChildDto.sex,
       },
     });
