@@ -1236,6 +1236,7 @@ export default function HomeScreen() {
         visible={modalAlturaVisible}
         childId={activeChildId}
         childName={activeChild?.name}
+        childAvatarUrl={activeChild?.avatarUrl}
         alturaAnterior={alturaActual}
         onClose={() => setModalAlturaVisible(false)} 
         onSuccess={() => {
@@ -1249,6 +1250,7 @@ export default function HomeScreen() {
         visible={modalPesoVisible}
         childId={activeChildId}
         childName={activeChild?.name}
+        childAvatarUrl={activeChild?.avatarUrl}
         pesoAnterior={pesoActual}
         onClose={() => setModalPesoVisible(false)} 
         onSuccess={() => { 

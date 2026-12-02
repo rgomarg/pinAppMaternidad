@@ -8,13 +8,15 @@ import {
   KeyboardAvoidingView, 
   Platform,
   ScrollView,
-  Alert 
+  Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { API_URL } from '../api/config';
 import { COLORS, SHADOWS } from '../theme';
 import ScreenBackground from './ScreenBackground';
+import { getPenguinAvatar, PenguinAvatarArt } from './PenguinAvatar';
 
 // Configuración de idioma español para el calendario
 const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -41,6 +43,8 @@ interface ActualizarPesoModalProps {
   visible: boolean;
   childId?: number | null;
   childName?: string;
+  /** Child.avatarUrl: "penguin:N", una URL o nada */
+  childAvatarUrl?: string | null;
   pesoAnterior?: number;
   onClose: () => void;
   onSuccess?: () => void; 
@@ -50,6 +54,7 @@ export default function ActualizarPesoModal({
   visible,    
   childId,  
   childName = 'Menor',
+  childAvatarUrl,
   pesoAnterior,
   onClose,
   onSuccess,
@@ -201,7 +206,14 @@ export default function ActualizarPesoModal({
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* Tarjeta de perfil (Niño) */}
             <View className="flex-row items-center bg-nanny-card px-5 py-5 rounded-[28px] mb-6" style={SHADOWS.card}>
-              <View className="w-16 h-16 bg-nanny-placeholder rounded-full mr-5" />
+              {/* Avatar del menor: pingüino elegido, foto o círculo gris si no tiene */}
+              <View className="w-16 h-16 bg-nanny-placeholder rounded-full mr-5 overflow-hidden">
+                {getPenguinAvatar(childAvatarUrl) ? (
+                  <PenguinAvatarArt avatar={getPenguinAvatar(childAvatarUrl)!} size={64} />
+                ) : childAvatarUrl ? (
+                  <Image source={{ uri: childAvatarUrl }} style={{ width: 64, height: 64 }} resizeMode="cover" />
+                ) : null}
+              </View>
               <View>
                 <Text className="font-figtree-medium text-[20px] text-nanny-text">{childName}</Text>
                 <Text className="text-nanny-muted text-body mt-0.5">
