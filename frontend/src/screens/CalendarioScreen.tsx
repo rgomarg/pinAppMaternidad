@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,9 @@ import {
   NOTIFICATION_PERMISSION_REQUIRED_MESSAGE,
 } from '../services/notificationService';
 import ScreenBackground from '../components/ScreenBackground';
+import SwipeableEntry from '../components/SwipeableEntry';
+import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { confirmDeleteEntry } from '../services/calendarEntries';
 import HeroHeader from '../components/HeroHeader';
 import { COLORS, SHADOWS, TYPOGRAPHY } from '../theme';
 
@@ -214,6 +217,23 @@ export default function CalendarioScreen() {
     };
   }, [userId]);
 
+  // Al borrar desde la lista se vuelve a pedir el mes
+  const [reloadKey, setReloadKey] = useState(0);
+  const openRow = useRef<SwipeableMethods | null>(null);
+
+  const editEntry = (event: CalendarEvent) =>
+    navigation.navigate('CrearEvento', { userId, selectedDate, editId: event.id });
+
+  const deleteCalendarEntry = (event: CalendarEvent) =>
+    confirmDeleteEntry({
+      id: event.id,
+      title: event.title,
+      startDate: event.startDate,
+      selectedDate,
+      userId,
+      onDone: () => setReloadKey((key) => key + 1),
+    });
+
    useFocusEffect(
     useCallback(() => {
     let cancelled = false;
@@ -275,7 +295,7 @@ export default function CalendarioScreen() {
     return () => {
       cancelled = true;
     };
-  }, [userId, visibleMonth]));
+  }, [userId, visibleMonth, reloadKey]));
 
   const eventsForSelectedChild = useMemo(() => {
     return events
@@ -655,10 +675,19 @@ export default function CalendarioScreen() {
               const hasNotification = !!event.notification;
 
               return (
-                <View key={event.id} className="mt-4 flex-row items-center">
+                <SwipeableEntry
+                  key={event.id}
+                  openRow={openRow}
+                  onEdit={() => editEntry(event)}
+                  onDelete={() => deleteCalendarEntry(event)}
+                >
+                <View className="flex-row items-center">
                   {/* Tarjeta del evento (a la izquierda): blanca; el color del tipo va en el título */}
-                  <View
-                    className="flex-1 rounded-2xl border border-nanny-border bg-white px-4 py-3.5"
+                  <Pressable
+                    onPress={() => editEntry(event)}
+                    className="flex-1 rounded-2xl border border-nanny-border bg-white px-4 py-3.5 active:opacity-80"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Editar ${event.title}`}
                   >
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center flex-1 mr-2">
@@ -689,7 +718,7 @@ export default function CalendarioScreen() {
                     {!!event.description && (
                       <Text className="mt-1 text-body text-nanny-muted">{event.description}</Text>
                     )}
-                  </View>
+                  </Pressable>
 
                   {/* Botón de campanica a la derecha de la tarjeta */}
                   {event.type !== 'CONDITION' && <TouchableOpacity
@@ -730,6 +759,7 @@ export default function CalendarioScreen() {
                     )}
                   </TouchableOpacity>}
                 </View>
+                </SwipeableEntry>
               );
             })
           )}

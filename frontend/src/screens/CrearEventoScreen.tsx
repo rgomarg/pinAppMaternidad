@@ -24,6 +24,14 @@ import {
   NOTIFICATION_PERMISSION_REQUIRED_MESSAGE,
 } from '../services/notificationService';
 import ScreenBackground from '../components/ScreenBackground';
+import {
+  confirmDeleteEntry,
+  disableReminder,
+  enableReminder,
+  getEntry,
+  parseEntryId,
+  updateEntry,
+} from '../services/calendarEntries';
 import { COLORS, SHADOWS } from '../theme';
 
 type Child = {
@@ -88,6 +96,9 @@ export default function CrearEventoScreen() {
 
   const userId = route.params?.userId;
   const initialDateStr = route.params?.selectedDate;
+  // Con editId la pantalla edita (o elimina) una entrada existente del calendario
+  const editId = route.params?.editId as number | string | undefined;
+  const editing = editId != null ? parseEntryId(editId) : null;
 
   // Estados de datos base
   const [children, setChildren] = useState<Child[]>([]);
@@ -158,6 +169,60 @@ export default function CrearEventoScreen() {
 
   const [saving, setSaving] = useState(false);
 
+  const [loadingEntry, setLoadingEntry] = useState(editing != null);
+  // Datos de la entrada que se edita y no tienen campo en el formulario
+  const [original, setOriginal] = useState<{ title: string; type?: string; startDate?: string } | null>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    let cancelled = false;
+    getEntry(editing.source, editing.recordId)
+      .then((record) => {
+        if (cancelled) return;
+        setSelectedChildId(record.childId);
+        setEnableNotification(!!record.notification);
+        if (editing.source === 'condition') {
+          setEventType('CONDITION');
+          setSelectedSymptoms(record.tag);
+          setNotes(record.notes ?? '');
+          setDate(new Date(record.timestamp));
+          setOriginal({ title: 'este síntoma' });
+        } else if (editing.source === 'vaccine') {
+          setEventType('VACCINE');
+          setTitle(record.name);
+          setVaccineApplied(!!record.appliedAt);
+          const when = record.appliedAt ?? record.scheduledFor;
+          if (when) setDate(new Date(when));
+          setOriginal({ title: record.name });
+        } else if (editing.source === 'medicine') {
+          setEventType('MEDICINE');
+          setTitle(record.name);
+          setDosage(record.dosage);
+          setIntervalHours(record.intervalHours ? String(record.intervalHours) : '');
+          setDate(new Date(record.startDate));
+          setEndDate(record.endDate ? new Date(record.endDate) : null);
+          setInstructions(record.instructions ?? '');
+          setOriginal({ title: record.name, startDate: record.startDate });
+        } else {
+          // Las vacunas o medicamentos antiguos guardados como evento se editan como evento y conservan su tipo
+          setEventType(record.type === 'MEDICAL_APPOINTMENT' ? 'MEDICAL_APPOINTMENT' : 'GENERAL');
+          setTitle(record.title);
+          setNotes(record.description ?? '');
+          setDate(new Date(record.date));
+          setOriginal({ title: record.title, type: record.type });
+        }
+        setLoadingEntry(false);
+      })
+      .catch((error: Error) => {
+        if (cancelled) return;
+        Alert.alert('Error', error.message);
+        navigation.goBack();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editId]);
+
   // Cargar hijos del usuario
   useEffect(() => {
     let cancelled = false;
@@ -174,7 +239,8 @@ export default function CrearEventoScreen() {
         if (!cancelled && Array.isArray(data.children)) {
           setChildren(data.children);
           if (data.children.length > 0) {
-            setSelectedChildId(data.children[0].id);
+            // Al editar ya viene el hijo de la entrada: no se sobrescribe
+            setSelectedChildId((current) => current ?? data.children[0].id);
           }
         }
       } catch (err) {
@@ -322,6 +388,11 @@ export default function CrearEventoScreen() {
     setSaving(true);
 
     try {
+      if (editing) {
+        await saveChanges(editing);
+        return;
+      }
+
       if (eventType === 'CONDITION') {
         const res = await fetch(`${API_URL}/condition`, {
           method: 'POST',
@@ -490,6 +561,87 @@ export default function CrearEventoScreen() {
     }
   };
 
+  const saveChanges = async ({ source, recordId }: NonNullable<typeof editing>) => {
+    const childId = selectedChildId!;
+    if (source === 'condition') {
+      await updateEntry(source, recordId, { tag: selectedSymptoms, timestamp: date.toISOString(), notes: notes.trim(), childId });
+      navigation.goBack();
+      return;
+    }
+
+    const parsedInterval = parseInt(intervalHours, 10);
+    const interval = isNaN(parsedInterval) ? null : parsedInterval;
+    const data =
+      source === 'vaccine'
+        ? vaccineApplied
+          ? { name: title.trim(), childId, appliedAt: date.toISOString() }
+          : { name: title.trim(), childId, appliedAt: null, scheduledFor: date.toISOString() }
+        : source === 'medicine'
+        ? {
+            name: title.trim(),
+            dosage: dosage.trim(),
+            intervalHours: interval,
+            startDate: date.toISOString(),
+            endDate: endDate ? endDate.toISOString() : null,
+            instructions: instructions.trim(),
+            childId,
+          }
+        : { title: title.trim(), description: notes.trim(), date: date.toISOString(), childId };
+
+    const allowed = enableNotification && (await checkNotificationPermissions());
+
+    // Se guarda sin aviso (cancela los anteriores) y, si procede, se programa de nuevo
+    await updateEntry(source, recordId, { ...data, notification: false });
+    await disableReminder(source, recordId);
+
+    if (allowed) {
+      const childName = selectedChild?.name || 'tu hijo/a';
+      const reminderType = source === 'event' ? original?.type ?? eventType : eventType;
+      await enableReminder(source, recordId, {
+        userId,
+        eventType: reminderType,
+        title:
+          source === 'medicine'
+            ? `Toma de medicación: ${title.trim()}`
+            : source === 'vaccine'
+            ? `Recordatorio de vacuna: ${title.trim()}`
+            : reminderType === 'MEDICAL_APPOINTMENT'
+            ? `Cita médica: ${title.trim()}`
+            : `Recordatorio: ${title.trim()}`,
+        body: source === 'medicine' ? `Administrar ${dosage.trim()} a ${childName}` : `Programado para ${childName}`,
+        date,
+        advanceMinutes,
+        intervalHours: interval,
+        endDate,
+      });
+    }
+
+    if (enableNotification && !allowed) {
+      Alert.alert(
+        NOTIFICATION_PERMISSION_REQUIRED_TITLE,
+        `${NOTIFICATION_PERMISSION_REQUIRED_MESSAGE}\n\nLos cambios se han guardado sin la alerta.`,
+        [{ text: 'Entendido', onPress: () => navigation.goBack() }],
+        { cancelable: false },
+      );
+      return;
+    }
+    navigation.goBack();
+  };
+
+  const deleteEditedEntry = () => {
+    if (editId == null || !original) return;
+    confirmDeleteEntry({
+      id: editId,
+      title: original.title,
+      startDate: original.startDate,
+      selectedDate: initialDateStr,
+      userId,
+      onStart: () => setSaving(true),
+      onDone: () => navigation.goBack(),
+      onFinally: () => setSaving(false),
+    });
+  };
+
   const formatDateStr = (d: Date) =>
     `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 
@@ -504,8 +656,8 @@ export default function CrearEventoScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} disabled={saving} accessibilityRole="button">
           <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
         </TouchableOpacity>
-        <Text className="font-figtree-medium text-[22px] text-nanny-text">Añadir evento</Text>
-        <TouchableOpacity onPress={handleSave} disabled={saving}>
+        <Text className="font-figtree-medium text-[22px] text-nanny-text">{editing ? 'Editar evento' : 'Añadir evento'}</Text>
+        <TouchableOpacity onPress={handleSave} disabled={saving || loadingEntry}>
           {saving ? (
             <ActivityIndicator size="small" color="#46424A" />
           ) : (
@@ -514,6 +666,9 @@ export default function CrearEventoScreen() {
         </TouchableOpacity>
       </View>
 
+      {loadingEntry ? (
+        <ActivityIndicator className="mt-10" color="#46424A" />
+      ) : (
       <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         {/* Tarjeta de selección de hijo */}
         <View className="mb-6 rounded-[28px] bg-nanny-card p-4" style={SHADOWS.card}>
@@ -527,7 +682,7 @@ export default function CrearEventoScreen() {
               <Text className="text-body font-semibold text-nanny-text">
                 {selectedChild?.name ?? 'Selecciona un hijo/a'}
               </Text>
-              <Text className="text-caption text-nanny-muted">El evento se añadirá a su calendario de salud.</Text>
+              <Text className="text-caption text-nanny-muted">{editing ? 'Evento de su calendario de salud.' : 'El evento se añadirá a su calendario de salud.'}</Text>
             </View>
           </View>
 
@@ -558,6 +713,8 @@ export default function CrearEventoScreen() {
         </View>
 
         {/* Tipo de evento (Cuadrícula 2x2 como en la imagen) */}
+        {!editing && (
+        <>
         <Text className="mb-3 font-figtree-medium text-[17px] text-nanny-text">Tipo de evento *</Text>
         <View className="mb-6 flex-row flex-wrap justify-between gap-y-3">
           {EVENT_TYPES.map((t) => {
@@ -584,6 +741,8 @@ export default function CrearEventoScreen() {
             );
           })}
         </View>
+        </>
+        )}
 
         {/* Selector Desplegable de Síntomas (Solo cuando es CONDITION) */}
         {eventType === 'CONDITION' && (
@@ -984,6 +1143,11 @@ export default function CrearEventoScreen() {
             <Text className="mt-1.5 text-caption text-nanny-muted">
               Déjalo en blanco si se trata de un tratamiento continuo o crónico.
             </Text>
+            {endDate && (
+              <TouchableOpacity onPress={() => setEndDate(null)} className="mt-2 self-start" accessibilityRole="button">
+                <Text className="text-caption font-semibold text-nanny-red">Quitar fecha de fin</Text>
+              </TouchableOpacity>
+            )}
 
             {/* Pickers iOS para Fin */}
             {showEndDatePicker && (
@@ -1153,7 +1317,20 @@ export default function CrearEventoScreen() {
             )}
           </View>
         )}
+        {editing && (
+          <TouchableOpacity
+            onPress={deleteEditedEntry}
+            disabled={saving}
+            className="flex-row items-center justify-center rounded-full bg-nanny-card py-4 shadow-sm"
+            accessibilityRole="button"
+            accessibilityLabel="Eliminar evento"
+          >
+            <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
+            <Text style={{ color: COLORS.danger }} className="ml-2 font-figtree-semibold text-[16px]">Eliminar evento</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
