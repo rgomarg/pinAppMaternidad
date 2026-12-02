@@ -96,45 +96,46 @@ export default function ThreadListScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.background }}>
       <ScreenBackground />
-      <HeroHeader
-        title="Foro de Familias"
-        illustration={
-          <Image
-            source={require('../../../assets/penguin-peek.png')}
-            style={{ width: 130, height: 130 * (133 / 311), marginBottom: -1 }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        }
-        avatarUrl={activeUser?.avatarUrl}
-        onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
-        actions={
-          isAdmin && (
-            <TouchableOpacity
-              onPress={() => navigation.navigate('AdminPanel')}
-              className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
-              accessibilityRole="button"
-              accessibilityLabel="Abrir panel de moderación"
-            >
-              <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.primary} />
-            </TouchableOpacity>
-          )
-        }
-      />
-      <View className="pb-2 pl-5 pt-5">
-        <TagChips
-          tags={tags}
-          selected={tagId ? [tagId] : []}
-          onToggle={selectTag}
-          onClear={() => selectTag(null)}
-        />
-      </View>
-
-      {loading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 48 }} />
-      ) : (
-        <FlatList
-          data={threads}
+      <FlatList
+          // La cabecera y los filtros van dentro de la lista para que se desplacen con el contenido
+          ListHeaderComponent={
+            <View style={{ marginHorizontal: -20, marginBottom: 12 }}>
+              <HeroHeader
+                title="Foro de Familias"
+                illustration={
+                  <Image
+                    source={require('../../../assets/penguin-peek.png')}
+                    style={{ width: 130, height: 130 * (133 / 311), marginBottom: -1 }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                }
+                avatarUrl={activeUser?.avatarUrl}
+                onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
+                actions={
+                  isAdmin && (
+                    <TouchableOpacity
+                      onPress={() => navigation.navigate('AdminPanel')}
+                      className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
+                      accessibilityRole="button"
+                      accessibilityLabel="Abrir panel de moderación"
+                    >
+                      <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.primary} />
+                    </TouchableOpacity>
+                  )
+                }
+              />
+              <View className="pb-2 pl-5 pt-5">
+                <TagChips
+                  tags={tags}
+                  selected={tagId ? [tagId] : []}
+                  onToggle={selectTag}
+                  onClear={() => selectTag(null)}
+                />
+              </View>
+            </View>
+          }
+          data={loading ? [] : threads}
           keyExtractor={(thread) => String(thread.id)}
           renderItem={({ item }) => (
             <ThreadCard
@@ -142,7 +143,7 @@ export default function ThreadListScreen() {
               onPress={() => navigation.navigate('ThreadDetail', { threadId: item.id })}
             />
           )}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 112 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -155,7 +156,9 @@ export default function ThreadListScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={COLORS.primary} /> : undefined}
-          ListEmptyComponent={
+          ListEmptyComponent={loading ? (
+            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 36 }} />
+          ) : (
             <View className="items-center rounded-[26px] bg-nanny-card px-6 py-8" style={SHADOWS.card}>
               <View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-nanny-soft">
                 <Ionicons name={error ? 'cloud-offline-outline' : 'chatbox-ellipses-outline'} size={22} color={COLORS.primary} />
@@ -176,9 +179,8 @@ export default function ThreadListScreen() {
                 <Text className="font-figtree text-[16px] text-white">{error ? 'Reintentar' : 'Iniciar conversación'}</Text>
               </TouchableOpacity>
             </View>
-          }
+          )}
         />
-      )}
 
       {/* Botón "+" redondo, abajo a la derecha */}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 20, bottom: 24, alignItems: 'flex-end' }}>

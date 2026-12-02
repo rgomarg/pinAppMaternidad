@@ -8,12 +8,15 @@ import {
   KeyboardAvoidingView, 
   Platform,
   ScrollView,
-  Alert 
+  Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { API_URL } from '../api/config';
-import { SHADOWS } from '../theme';
+import { COLORS, SHADOWS } from '../theme';
+import ScreenBackground from './ScreenBackground';
+import { getPenguinAvatar, PenguinAvatarArt } from './PenguinAvatar';
 
 // Configuración de idioma español para el calendario
 const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -40,6 +43,8 @@ interface ActualizarPesoModalProps {
   visible: boolean;
   childId?: number | null;
   childName?: string;
+  /** Child.avatarUrl: "penguin:N", una URL o nada */
+  childAvatarUrl?: string | null;
   pesoAnterior?: number;
   onClose: () => void;
   onSuccess?: () => void; 
@@ -49,6 +54,7 @@ export default function ActualizarPesoModal({
   visible,    
   childId,  
   childName = 'Menor',
+  childAvatarUrl,
   pesoAnterior,
   onClose,
   onSuccess,
@@ -175,8 +181,10 @@ export default function ActualizarPesoModal({
       <View className="flex-1 justify-end bg-black/40">
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="bg-white rounded-t-[32px] pt-6 pb-8 px-6 max-h-[92%]"
+          className="overflow-hidden rounded-t-[32px] pt-6 pb-8 px-6 max-h-[92%]"
+          style={{ backgroundColor: COLORS.background }}
         >
+          <ScreenBackground />
           {/* Cabecera */}
           <View className="flex-row justify-between items-center pb-5 mb-2">
             <TouchableOpacity onPress={onClose} disabled={guardando}>
@@ -198,7 +206,14 @@ export default function ActualizarPesoModal({
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* Tarjeta de perfil (Niño) */}
             <View className="flex-row items-center bg-nanny-card px-5 py-5 rounded-[28px] mb-6" style={SHADOWS.card}>
-              <View className="w-16 h-16 bg-nanny-placeholder rounded-full mr-5" />
+              {/* Avatar del menor: pingüino elegido, foto o círculo gris si no tiene */}
+              <View className="w-16 h-16 bg-nanny-placeholder rounded-full mr-5 overflow-hidden">
+                {getPenguinAvatar(childAvatarUrl) ? (
+                  <PenguinAvatarArt avatar={getPenguinAvatar(childAvatarUrl)!} size={64} />
+                ) : childAvatarUrl ? (
+                  <Image source={{ uri: childAvatarUrl }} style={{ width: 64, height: 64 }} resizeMode="cover" />
+                ) : null}
+              </View>
               <View>
                 <Text className="font-figtree-medium text-[20px] text-nanny-text">{childName}</Text>
                 <Text className="text-nanny-muted text-body mt-0.5">
@@ -314,7 +329,7 @@ export default function ActualizarPesoModal({
             </View>
 
             {/* Mensaje de Info inferior */}
-            <View className="flex-row bg-nanny-soft rounded-[24px] p-4 mt-2 mb-6">
+            <View className="flex-row bg-white/70 rounded-[24px] p-4 mt-2 mb-6">
               <Ionicons name="information-circle-outline" size={22} color="#46424A" style={{ marginTop: -1 }} />
               <Text className="text-nanny-text text-body ml-3 flex-1 leading-5 font-figtree">
                 La nueva medición se añadirá a la curva de crecimiento y actualizará el valor actual de peso.

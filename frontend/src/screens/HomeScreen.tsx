@@ -104,6 +104,25 @@ function changeLabel(measurements: any[], key: 'weight' | 'height', unit: string
   return `${sign}${formatNumber(diff)} ${unit} ${threeMonthsAgo ? 'ult. 3m' : 'vs. anterior'}`;
 }
 
+// Variación diaria máxima que se considera normal entre dos mediciones seguidas
+// (un bebé gana como mucho ~1 % de peso al día y crece ~1 mm al día).
+const MAX_DAILY_CHANGE = { weight: 0.03, height: 0.01 };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// true si entre dos mediciones consecutivas hay un salto brusco (sube o baja demasiado para
+// los días que han pasado). Las mediciones llegan de más reciente a más antigua.
+function hasUnstableJump(measurements: any[], key: 'weight' | 'height') {
+  for (let i = 0; i < measurements.length - 1; i++) {
+    const current = measurements[i];
+    const previous = measurements[i + 1];
+    if (!previous[key]) continue;
+    const days = Math.max(1, Math.round((new Date(current.date).getTime() - new Date(previous.date).getTime()) / DAY_MS));
+    const dailyChange = Math.abs(current[key] - previous[key]) / previous[key] / days;
+    if (dailyChange > MAX_DAILY_CHANGE[key]) return true;
+  }
+  return false;
+}
+
 // Minigráfica decorativa de la tendencia (últimas mediciones)
 function Sparkline({ values }: { values: number[] }) {
   const W = 92;
@@ -562,15 +581,21 @@ export default function HomeScreen() {
   const alturaActual = medicionesAltura[0]?.height;
   const cambioAltura = changeLabel(medicionesAltura, 'height', 'cm');
 
-  // Resumen de crecimiento: si el backend dice que todo va bien se muestra el texto del prototipo;
-  // en avisos y alertas se usa el título y mensaje que calcula el backend.
+  // Resumen de crecimiento: "estable" o "inestable" según haya saltos bruscos entre mediciones
+  // seguidas. El mensaje de debajo usa el aviso del backend (percentiles OMS) si lo hay.
   const insight = growth.data?.weight?.insight ?? growth.data?.height?.insight ?? null;
-  const growthTitle = !insight ? 'Crecimiento' : insight.level === 'ok' ? 'Crecimiento estable' : insight.title;
-  const growthMessage = !insight
+  const hasEnoughMeasurements = medicionesPeso.length >= 2 || medicionesAltura.length >= 2;
+  const isUnstable = hasUnstableJump(medicionesPeso, 'weight') || hasUnstableJump(medicionesAltura, 'height');
+  const growthTitle = !hasEnoughMeasurements
+    ? 'Crecimiento'
+    : isUnstable ? 'Crecimiento inestable' : 'Crecimiento estable';
+  const growthMessage = !hasEnoughMeasurements
     ? 'Añade mediciones para ver su evolución.'
-    : insight.level === 'ok'
-      ? `¡${activeChild?.name} está creciendo correctamente!`
-      : insight.message;
+    : isUnstable
+      ? 'Hay cambios bruscos entre mediciones cercanas. Revisa los registros o consulta con su pediatra.'
+      : insight && insight.level !== 'ok'
+        ? insight.message
+        : `¡${activeChild?.name} está creciendo correctamente!`;
   const sparklineValues: number[] = (
     growth.data?.weight?.points.map((p) => p.value) ?? [...medicionesPeso].reverse().map((m: any) => m.weight)
   ).slice(-4);
@@ -680,32 +705,34 @@ export default function HomeScreen() {
       style={{ flex: 1, backgroundColor: COLORS.background }}
     >
       <ScreenBackground />
-      <HeroHeader
-        title={
-          isAdmin
-            ? activeUser?.name ?? 'Administración'
-            : activeChild
-              ? `Salud de ${activeChild.name}`
-              : 'Selecciona un usuario'
-        }
-        avatarUrl={activeUser?.avatarUrl}
-        onProfilePress={() => { fetchUsers(); setIsUserModalVisible(true); }}
-        illustration={
-          <Image
-            source={require('../../assets/penguin-wave.png')}
-            style={{ width: 120, height: 120 * (231 / 263) }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        }
-      />
       <ScrollView
         ref={scrollViewRef}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 260 }}
+        contentContainerStyle={{ paddingBottom: 260 }}
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
+        {/* La cabecera va dentro del scroll para que se desplace con el contenido */}
+        <HeroHeader
+          title={
+            isAdmin
+              ? activeUser?.name ?? 'Administración'
+              : activeChild
+                ? `Salud de ${activeChild.name}`
+                : 'Selecciona un usuario'
+          }
+          avatarUrl={activeUser?.avatarUrl}
+          onProfilePress={() => { fetchUsers(); setIsUserModalVisible(true); }}
+          illustration={
+            <Image
+              source={require('../../assets/penguin-wave.png')}
+              style={{ width: 120, height: 120 * (231 / 263) }}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          }
+        />
+        <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
 
         {/* El administrador no tiene hijos: ve el resumen de moderación en su lugar */}
         {isAdmin && activeUserId ? (
@@ -1138,6 +1165,7 @@ export default function HomeScreen() {
             </View>
           </>
         )}
+        </View>
       </ScrollView>
 
       {/* Modal para elegir usuario */}
@@ -1208,6 +1236,7 @@ export default function HomeScreen() {
         visible={modalAlturaVisible}
         childId={activeChildId}
         childName={activeChild?.name}
+        childAvatarUrl={activeChild?.avatarUrl}
         alturaAnterior={alturaActual}
         onClose={() => setModalAlturaVisible(false)} 
         onSuccess={() => {
@@ -1221,6 +1250,7 @@ export default function HomeScreen() {
         visible={modalPesoVisible}
         childId={activeChildId}
         childName={activeChild?.name}
+        childAvatarUrl={activeChild?.avatarUrl}
         pesoAnterior={pesoActual}
         onClose={() => setModalPesoVisible(false)} 
         onSuccess={() => { 

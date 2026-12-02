@@ -81,7 +81,7 @@ export async function pickAndDecodeQrFromGallery(): Promise<{ decodedText: strin
   }
 
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
+    mediaTypes: ImagePicker.MediaTypeOptions.Images, // expo-image-picker 15 no acepta ['images']
     allowsEditing: false,
     quality: 1,
   });

@@ -504,20 +504,22 @@ export default function CalendarioScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.background }}>
       <ScreenBackground />
-      <HeroHeader
-        title="Calendario"
-        illustration={
-          <Image
-            source={require('../../assets/penguin-sitting.png')}
-            style={{ width: 100, height: 100 * (183 / 174) }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        }
-        avatarUrl={guardianAvatarUrl}
-        onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
-      />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 20, paddingBottom: 110 }} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 110 }} style={{ flex: 1 }}>
+        {/* La cabecera va dentro del scroll para que se desplace con el contenido */}
+        <HeroHeader
+          title="Calendario"
+          illustration={
+            <Image
+              source={require('../../assets/penguin-sitting.png')}
+              style={{ width: 100, height: 100 * (183 / 174) }}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          }
+          avatarUrl={guardianAvatarUrl}
+          onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
+        />
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
 
         <View className="flex-row justify-between items-start mb-6">
           <View>
@@ -731,6 +733,7 @@ export default function CalendarioScreen() {
               );
             })
           )}
+        </View>
         </View>
       </ScrollView>
       {/* Botón "+" redondo, abajo a la derecha */}
