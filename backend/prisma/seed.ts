@@ -67,7 +67,7 @@ async function main() {
         create: [
           {
             name: 'Leo',
-            avatarUrl: 'https://api.dicebear.com/9.x/adventurer/png?seed=Leo&size=128',
+            avatarUrl: 'penguin:4',
             birthDate: new Date('2025-08-15T10:00:00Z'),
             bloodGroup: 'O+',
             allergies: 'Ninguna conocida',
@@ -121,6 +121,7 @@ async function main() {
   const carlos = await prisma.user.create({
     data: {
       email: 'carlos.user@example.com',
+      isForumOnly: true,
       name: 'Carlos',
       surname: 'Martín',
       phone: '+34 623 456 789',
@@ -131,7 +132,7 @@ async function main() {
         create: [
           {
             name: 'Sofía',
-            avatarUrl: 'https://api.dicebear.com/9.x/adventurer/png?seed=Sofia&size=128',
+            avatarUrl: 'penguin:6',
             birthDate: new Date('2026-01-10T08:30:00Z'),
             bloodGroup: 'A-',
             sex: Sex.FEMALE,
@@ -162,6 +163,7 @@ async function main() {
   const elena = await prisma.user.create({
     data: {
       email: 'elena.admin@example.com',
+      isForumOnly: true,
       name: 'Elena',
       surname: 'Gómez',
       phone: '+34 634 567 890',
@@ -173,7 +175,7 @@ async function main() {
         create: [
           {
             name: 'Mateo',
-            avatarUrl: 'https://api.dicebear.com/9.x/adventurer/png?seed=Mateo&size=128',
+            avatarUrl: 'penguin:4',
             birthDate: new Date('2021-03-22T16:00:00Z'),
             bloodGroup: 'B+',
             allergies: 'Penicilina, Polen',
@@ -207,6 +209,7 @@ async function main() {
   const usuarioBloqueado = await prisma.user.create({
     data: {
       email: 'spam.user@example.com',
+      isForumOnly: true,
       name: 'Marcos',
       surname: 'Spam',
       phone: '+34 656 789 012',
@@ -236,6 +239,7 @@ async function main() {
   const marta = await prisma.user.create({
     data: {
       email: 'marta.pro@example.com',
+      isForumOnly: true,
       name: 'Marta',
       surname: 'Ruiz',
       phone: '+34 667 890 123',
@@ -246,7 +250,7 @@ async function main() {
         create: [
           {
             name: 'Lucía',
-            avatarUrl: 'https://api.dicebear.com/9.x/adventurer/png?seed=Lucia&size=128',
+            avatarUrl: 'penguin:3',
             surname: 'Ruiz',
             birthDate: new Date('2022-05-03T07:00:00Z'),
             bloodGroup: 'A+',
@@ -298,7 +302,7 @@ async function main() {
           },
           {
             name: 'Pablo',
-            avatarUrl: 'https://api.dicebear.com/9.x/adventurer/png?seed=Pablo&size=128',
+            avatarUrl: 'penguin:5',
             surname: 'Ruiz',
             birthDate: new Date('2025-11-20T05:30:00Z'),
             bloodGroup: '0-',
@@ -364,6 +368,7 @@ async function main() {
         create: [
           {
             name: 'Martina',
+            avatarUrl: 'penguin:1',
             surname: 'Navarro',
             birthDate: new Date('2025-02-10T08:00:00Z'),
             bloodGroup: 'A+',
@@ -379,6 +384,7 @@ async function main() {
   const ines = await prisma.child.create({
     data: {
       name: 'Inés',
+      avatarUrl: 'penguin:2',
       birthDate: new Date('2023-04-12T08:00:00.000Z'),
       bloodGroup: 'A+',
       sex: Sex.FEMALE,
@@ -1276,6 +1282,7 @@ async function main() {
   const alba = await prisma.child.create({
     data: {
       name: 'Alba',
+      avatarUrl: 'penguin:3',
       surname: 'Pérez',
       birthDate: d('2019-02-20', '09:00'),
       bloodGroup: 'B-',
@@ -1290,6 +1297,7 @@ async function main() {
   const inesN = await prisma.child.create({
     data: {
       name: 'Inés',
+      avatarUrl: 'penguin:2',
       surname: 'Pérez',
       birthDate: d('2023-04-12', '08:00'),
       bloodGroup: 'A+',
@@ -1301,6 +1309,7 @@ async function main() {
   const leoN = await prisma.child.create({
     data: {
       name: 'Leo',
+      avatarUrl: 'penguin:4',
       surname: 'Pérez',
       birthDate: d('2025-08-15', '10:00'),
       bloodGroup: 'O+',
@@ -1314,6 +1323,7 @@ async function main() {
   const hugoN = await prisma.child.create({
     data: {
       name: 'Hugo',
+      avatarUrl: 'penguin:5',
       surname: 'Navarro',
       birthDate: d('2023-09-05', '08:00'),
       bloodGroup: '0+',
@@ -1325,6 +1335,7 @@ async function main() {
   const martinaN = await prisma.child.create({
     data: {
       name: 'Martina',
+      avatarUrl: 'penguin:1',
       surname: 'Navarro',
       birthDate: d('2025-02-10', '08:00'),
       bloodGroup: 'A+',
@@ -1848,6 +1859,7 @@ async function main() {
           password: `hashed_password_${u.email.split('.')[0]}`,
           role: u.role,
           isPediatrician: u.isPediatrician ?? false,
+          isForumOnly: true,
           createdAt: d('2026-03-01'),
         },
       }),

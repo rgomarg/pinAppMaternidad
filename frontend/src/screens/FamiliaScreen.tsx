@@ -1338,7 +1338,17 @@ function ChildProfileScreen() {
           <View className="mb-8 flex-row items-center rounded-[28px] bg-nanny-card px-5 py-5" style={SHADOWS.card}>
             <Avatar child={data} size={92} ringColor={null} />
             <View className="ml-6 flex-1">
-              <Text style={{ color: palette.text }} className="font-figtree-medium text-[24px]">{fullName}</Text>
+              {/* El nombre abre la edición del menor (las fichas compartidas son de solo lectura) */}
+              <TouchableOpacity
+                onPress={editChild}
+                disabled={isShared}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }}
+                accessibilityRole={isShared ? undefined : 'button'}
+                accessibilityLabel={isShared ? fullName : `Editar a ${fullName}`}
+              >
+                <Text style={{ color: palette.text }} className="font-figtree-medium text-[24px]">{fullName}</Text>
+              </TouchableOpacity>
               <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">
                 {getAge(data.birthDate)} años · {formatDayLong(data.birthDate)}
               </Text>
