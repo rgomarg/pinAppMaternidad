@@ -22,7 +22,7 @@ export default function ThreadCard({ thread, onPress }: Props) {
       style={SHADOWS.card}
       accessibilityRole="button"
     >
-      <Text className="font-figtree-medium text-[20px] leading-[25px] text-nanny-text">{thread.title}</Text>
+      <Text className="font-figtree-medium text-[20px] leading-[25px] text-nanny-text" numberOfLines={2} ellipsizeMode="tail">{thread.title}</Text>
       <Text className="mt-3 font-figtree text-[15px] leading-[24px] text-nanny-muted" numberOfLines={2}>
         {thread.content}
       </Text>
@@ -30,8 +30,8 @@ export default function ThreadCard({ thread, onPress }: Props) {
       <View className="mt-6 flex-row items-center">
         <View className="flex-1 flex-row flex-wrap gap-2">
           {thread.tags.map((tag) => (
-            <View key={tag.id} className="rounded-full bg-nanny-placeholder px-3 py-1">
-              <Text className="font-figtree text-[13px] text-white">{tag.name}</Text>
+            <View key={tag.id} className="rounded-full bg-nanny-selected px-3 py-1">
+              <Text className="font-figtree text-[13px] text-nanny-text">{tag.name}</Text>
             </View>
           ))}
         </View>

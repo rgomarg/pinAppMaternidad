@@ -158,7 +158,6 @@ export default function CalendarioScreen() {
   const [selectedDate, setSelectedDate] = useState(getToday);
   const [visibleMonth, setVisibleMonth] = useState(getToday);
   const [children, setChildren] = useState<Child[]>([]);
-  const [guardianName, setGuardianName] = useState('');
   const [guardianAvatarUrl, setGuardianAvatarUrl] = useState<string | null>(null);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -173,7 +172,6 @@ export default function CalendarioScreen() {
   
     if (!userId) {
       setChildren([]);
-      setGuardianName('');
       setGuardianAvatarUrl(null);
       setSelectedChildId(null);
       setChildrenError(null);
@@ -188,7 +186,6 @@ export default function CalendarioScreen() {
       setLoadingChildren(true);
       setChildrenError(null);
       setChildren([]);
-      setGuardianName('');
       setSelectedChildId(null);
 
       try {
@@ -199,7 +196,6 @@ export default function CalendarioScreen() {
 
         const data: { name?: string; avatarUrl?: string | null; children?: Child[] } = await response.json();
         if (!cancelled) {
-          setGuardianName(data.name ?? '');
           setGuardianAvatarUrl(data.avatarUrl ?? null);
           setChildren(Array.isArray(data.children) ? data.children : []);
         }
@@ -512,7 +508,6 @@ export default function CalendarioScreen() {
         {/* La cabecera va dentro del scroll para que se desplace con el contenido */}
         <HeroHeader
           title="Calendario"
-          subtitle={guardianName ? `Calendario de salud de ${guardianName}` : userId ? 'Tu calendario de salud' : 'Selecciona un usuario'}
           illustration={
             <Image
               source={require('../../assets/penguin-sitting.png')}
@@ -521,7 +516,6 @@ export default function CalendarioScreen() {
               accessibilityIgnoresInvertColors
             />
           }
-          userName={guardianName}
           avatarUrl={guardianAvatarUrl}
           onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
         />
@@ -742,13 +736,13 @@ export default function CalendarioScreen() {
         </View>
         </View>
       </ScrollView>
-      {/* Botón "+" blanco centrado abajo, como el resto de pantallas principales */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
+      {/* Botón "+" redondo, abajo a la derecha */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 20, bottom: 24, alignItems: 'flex-end' }}>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => navigation.navigate('CrearEvento', { userId, selectedDate })}
-          style={[{ backgroundColor: COLORS.surface }, SHADOWS.floating]}
-          className="h-14 w-14 items-center justify-center rounded-2xl"
+          style={[{ backgroundColor: COLORS.selected }, SHADOWS.floating]}
+          className="h-14 w-14 items-center justify-center rounded-full"
           accessibilityRole="button"
           accessibilityLabel="Crear evento"
         >

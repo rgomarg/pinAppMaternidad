@@ -10,6 +10,10 @@ import {
   EventType,
   DifficultyRecip,
 } from '@prisma/client';
+// Mismas curvas OMS y calendario de vacunas que usa la app, para que los datos de la demo sean coherentes
+import { WHO_LMS } from '../src/growth/who-lms.data';
+import { DAYS_PER_MONTH, lmsAt, valueFromZ } from '../src/growth/lms';
+import { DEFAULT_VACCINE_SCHEDULE } from '../src/vaccine/constants/vaccine-schedule.constant';
 
 const prisma = new PrismaClient();
 
@@ -1195,6 +1199,856 @@ async function main() {
       },
     ],
   });
+
+  // ------------------------------------------------------
+  // 7E. ESCENARIO COMPLETO PARA LA FERIA (2 de diciembre de 2026; la feria es el 17 de diciembre)
+  // Usuarios principales: Laura Pérez (NO PRO, 3 hijos), Sofía Navarro (PRO, 2 hijos) y Administración.
+  // Los hijos de Laura y Sofía Navarro se regeneran por completo (los creados antes se borran en cascada).
+  // Los demás usuarios y el hilo grande de la guardería no se tocan.
+  // ------------------------------------------------------
+  console.log('Regenerando los hijos de Laura y Sofía Navarro con historial completo...');
+  await prisma.child.deleteMany({ where: { parentId: { in: [laura.id, sofia.id] } } });
+
+  const HOY = new Date('2026-12-02T12:00:00.000Z');
+  const sumarMeses = (base: Date, meses: number) => {
+    const f = new Date(base);
+    f.setUTCMonth(f.getUTCMonth() + meses);
+    return f;
+  };
+  const redondear = (x: number, decimales: number) => Math.round(x * 10 ** decimales) / 10 ** decimales;
+
+  // Patrones de crecimiento: "sana" queda en la mediana; "bajo peso" y "sobrepeso" son casos anómalos
+  const ruido = (t: number) => 0.25 * Math.sin(t * 1.3) + 0.15 * Math.cos(t * 0.7);
+  const zSana = (t: number) => ruido(t);
+  const zBajoPeso = (t: number) => (t <= 12 ? ruido(t) : -0.2 - 0.07 * (t - 12) + 0.2 * ruido(t));
+  const zSobrepeso = (t: number) => (t <= 6 ? ruido(t) : 0.2 + 0.07 * (t - 6) + 0.2 * ruido(t));
+
+  // Medidas cada mes desde el nacimiento hasta hoy, calculadas con las tablas OMS del backend
+  const medicionesOMS = (childId: number, sexo: 'MALE' | 'FEMALE', nacimiento: Date, zPeso: (t: number) => number, zTalla: (t: number) => number) => {
+    const filas: { childId: number; date: Date; weight: number; height: number }[] = [];
+    for (let k = 0; ; k++) {
+      const fecha = sumarMeses(nacimiento, k);
+      if (fecha > HOY) break;
+      const t = (fecha.getTime() - nacimiento.getTime()) / (DAYS_PER_MONTH * 24 * 60 * 60 * 1000);
+      const peso = lmsAt(WHO_LMS[sexo].weight, t);
+      const talla = lmsAt(WHO_LMS[sexo].height, t);
+      if (!peso || !talla) continue;
+      filas.push({
+        childId,
+        date: fecha,
+        weight: redondear(valueFromZ(peso.L, peso.M, peso.S, zPeso(t)), 2),
+        height: redondear(valueFromZ(talla.L, talla.M, talla.S, zTalla(t)), 1),
+      });
+    }
+    return filas;
+  };
+
+  // Calendario de vacunas generado igual que la app (VaccineScheduleService), con fechas reales
+  const calendarioVacunas = (childId: number, nacimiento: Date) =>
+    DEFAULT_VACCINE_SCHEDULE.map((regla) => {
+      const fecha = sumarMeses(nacimiento, regla.mesesOffset);
+      const aplicada = fecha <= HOY;
+      return {
+        childId,
+        name: `${regla.vacuna} (dosis ${regla.dosis}, ${regla.mesesOffset} meses)`,
+        scheduledFor: fecha,
+        appliedAt: aplicada ? new Date(Math.min(fecha.getTime() + 3 * 86400000, HOY.getTime())) : null,
+        notification: !aplicada && fecha <= new Date('2027-02-28T00:00:00Z'),
+      };
+    });
+
+  const ev = (
+    childId: number,
+    title: string,
+    fecha: string,
+    type: EventType,
+    opts: { hora?: string; description?: string; notification?: boolean } = {},
+  ) => ({
+    childId,
+    title,
+    description: opts.description ?? null,
+    date: d(fecha, opts.hora ?? '10:00'),
+    type,
+    notification: opts.notification ?? false,
+  });
+
+  // 7E.1 Hijos de Laura (NO PRO): 7 años, 3 años y 1 año
+  const alba = await prisma.child.create({
+    data: {
+      name: 'Alba',
+      surname: 'Pérez',
+      birthDate: d('2019-02-20', '09:00'),
+      bloodGroup: 'B-',
+      allergies: JSON.stringify([
+        { name: 'Polen', severity: 'leve' },
+        { name: 'Ácaros del polvo', severity: 'moderada', notes: 'Evitar alfombras y peluches en la cama' },
+      ]),
+      sex: Sex.FEMALE,
+      parentId: laura.id,
+    },
+  });
+  const inesN = await prisma.child.create({
+    data: {
+      name: 'Inés',
+      surname: 'Pérez',
+      birthDate: d('2023-04-12', '08:00'),
+      bloodGroup: 'A+',
+      allergies: JSON.stringify([{ name: 'Frutos secos', severity: 'severa', notes: 'Lleva autoinyector en la mochila' }]),
+      sex: Sex.FEMALE,
+      parentId: laura.id,
+    },
+  });
+  const leoN = await prisma.child.create({
+    data: {
+      name: 'Leo',
+      surname: 'Pérez',
+      birthDate: d('2025-08-15', '10:00'),
+      bloodGroup: 'O+',
+      allergies: null, // sin alergias conocidas
+      sex: Sex.MALE,
+      parentId: laura.id,
+    },
+  });
+
+  // 7E.2 Hijos de Sofía Navarro (PRO): 3 años (anómalo: sobrepeso) y 2 años (sano)
+  const hugoN = await prisma.child.create({
+    data: {
+      name: 'Hugo',
+      surname: 'Navarro',
+      birthDate: d('2023-09-05', '08:00'),
+      bloodGroup: '0+',
+      allergies: 'Huevo', // formato antiguo (texto libre) para comprobar la compatibilidad
+      sex: Sex.MALE,
+      parentId: sofia.id,
+    },
+  });
+  const martinaN = await prisma.child.create({
+    data: {
+      name: 'Martina',
+      surname: 'Navarro',
+      birthDate: d('2025-02-10', '08:00'),
+      bloodGroup: 'A+',
+      allergies: JSON.stringify([{ name: 'Lácteos', severity: 'leve', notes: 'Usa bebida vegetal' }]),
+      sex: Sex.FEMALE,
+      parentId: sofia.id,
+    },
+  });
+
+  // Medidas: Inés con peso bajo y Hugo con sobrepeso; el resto dentro de la normalidad
+  await prisma.measurement.createMany({
+    data: [
+      ...medicionesOMS(leoN.id, 'MALE', leoN.birthDate, zSana, zSana),
+      ...medicionesOMS(inesN.id, 'FEMALE', inesN.birthDate, zBajoPeso, zSana),
+      ...medicionesOMS(alba.id, 'FEMALE', alba.birthDate, zSana, zSana),
+      ...medicionesOMS(martinaN.id, 'FEMALE', martinaN.birthDate, zSana, zSana),
+      ...medicionesOMS(hugoN.id, 'MALE', hugoN.birthDate, zSobrepeso, zSana),
+    ],
+  });
+
+  // Vacunas: calendario automático + vacunas fuera del calendario (pendientes con aviso)
+  await prisma.vaccine.createMany({
+    data: [
+      ...calendarioVacunas(leoN.id, leoN.birthDate),
+      ...calendarioVacunas(inesN.id, inesN.birthDate),
+      ...calendarioVacunas(alba.id, alba.birthDate),
+      ...calendarioVacunas(martinaN.id, martinaN.birthDate),
+      ...calendarioVacunas(hugoN.id, hugoN.birthDate),
+      v(leoN.id, 'Gripe 2026-2027 (2ª dosis)', '2026-12-05', null, true),
+      v(alba.id, 'Difteria-tétanos-tos ferina (6 años)', '2025-02-20', '2025-02-24'),
+      v(alba.id, 'Gripe 2026-2027', '2026-10-15', '2026-10-18'),
+      v(alba.id, 'Refuerzo DTPa (6 años)', '2027-02-16', null, true),
+      v(inesN.id, 'Gripe 2026-2027', '2026-12-10', null, true),
+      v(martinaN.id, 'Meningococo B (refuerzo)', '2026-12-05', null, true),
+      v(hugoN.id, 'Gripe 2026-2027', '2026-12-20', null, true),
+    ],
+  });
+
+  // Checklist de hitos
+  await prisma.checklistItem.createMany({
+    data: [
+      { childId: leoN.id, title: 'Dice sus primeras palabras', isCompleted: true, completedAt: d('2026-06-10') },
+      { childId: leoN.id, title: 'Camina con apoyo en los muebles', isCompleted: true, completedAt: d('2026-10-01') },
+      { childId: leoN.id, title: 'Revisión de los 15 meses', isCompleted: false },
+      { childId: inesN.id, title: 'Programar revisión de la anemia', isCompleted: true, completedAt: d('2026-10-14') },
+      { childId: inesN.id, title: 'Hacer la lista de alimentos sin frutos secos para el colegio', isCompleted: true, completedAt: d('2026-09-01') },
+      { childId: inesN.id, title: 'Revisión oftalmológica', isCompleted: false },
+      { childId: alba.id, title: 'Pruebas de alergia con el alergólogo', isCompleted: false },
+      { childId: alba.id, title: 'Aprender a atarse los cordones', isCompleted: true, completedAt: d('2026-05-20') },
+      { childId: alba.id, title: 'Nadar 25 metros sola', isCompleted: true, completedAt: d('2026-07-15') },
+      { childId: hugoN.id, title: 'Usar la cuchara sin ayuda', isCompleted: true, completedAt: d('2026-02-14') },
+      { childId: hugoN.id, title: 'Dejar el chupete', isCompleted: true, completedAt: d('2026-06-01') },
+      { childId: hugoN.id, title: 'Valoración con el endocrino infantil', isCompleted: false },
+      { childId: martinaN.id, title: 'Adaptación a la guardería', isCompleted: true, completedAt: d('2026-09-01') },
+      { childId: martinaN.id, title: 'Revisión de los 2 años', isCompleted: false },
+    ],
+  });
+
+  // Enfermedades, síntomas y medicación vinculada
+  const anemiaInes = await prisma.disease.create({
+    data: {
+      name: 'Anemia ferropénica leve',
+      description: 'Hemoglobina ligeramente baja. Suplemento de hierro y dieta rica en hierro',
+      diagnosticatedAge: d('2026-10-15', '10:00'),
+      childId: inesN.id,
+    },
+  });
+  const rinitisAlba = await prisma.disease.create({
+    data: {
+      name: 'Rinitis alérgica',
+      description: 'Estornudos y congestión en primavera y otoño',
+      diagnosticatedAge: d('2025-04-10', '10:00'),
+      childId: alba.id,
+    },
+  });
+  await prisma.disease.create({
+    data: {
+      name: 'Asma leve (episodios de sibilancias)',
+      description: 'Dos episodios en el último año. Revisión con alergólogo',
+      diagnosticatedAge: d('2024-10-02', '10:00'),
+      endDate: d('2025-06-01', '10:00'),
+      childId: alba.id,
+    },
+  });
+  const sobrepesoHugo = await prisma.disease.create({
+    data: {
+      name: 'Sobrepeso en seguimiento',
+      description: 'Peso por encima de la curva OMS. Revisión con endocrino infantil',
+      diagnosticatedAge: d('2026-09-15', '10:00'),
+      childId: hugoN.id,
+    },
+  });
+  await prisma.disease.create({
+    data: {
+      name: 'Otitis media',
+      description: 'Oído derecho, tratada con antibiótico',
+      diagnosticatedAge: d('2026-06-20', '11:00'),
+      endDate: d('2026-06-28', '11:00'),
+      childId: hugoN.id,
+    },
+  });
+  await prisma.disease.create({
+    data: {
+      name: 'Bronquiolitis',
+      description: 'Ingreso de 2 días, oxigenoterapia',
+      diagnosticatedAge: d('2026-01-12', '22:00'),
+      endDate: d('2026-01-24', '22:00'),
+      childId: leoN.id,
+    },
+  });
+  await prisma.disease.create({
+    data: {
+      name: 'Gastroenteritis',
+      description: 'Vómitos y diarrea de dos días',
+      diagnosticatedAge: d('2026-03-01', '10:00'),
+      endDate: d('2026-03-04', '10:00'),
+      childId: martinaN.id,
+    },
+  });
+
+  const cansancioInes = await prisma.condition.create({
+    data: {
+      childId: inesN.id,
+      tag: [TagCondition.FATIGUE, TagCondition.LOSS_OF_APPETITE],
+      desciption: 'Cansada por la tarde y come poco',
+      notes: 'Pedí analítica al pediatra',
+      timestamp: d('2026-10-10', '19:00'),
+    },
+  });
+  const alergiaAlba = await prisma.condition.create({
+    data: {
+      childId: alba.id,
+      tag: [TagCondition.SNEEZING, TagCondition.WATERY_EYES, TagCondition.ITCHING],
+      desciption: 'Crisis de alergia en el parque',
+      notes: 'Se le hincharon los ojos. Antihistamínico y observación',
+      timestamp: d('2026-11-20', '17:30'),
+    },
+  });
+  const fiebreMartina = await prisma.condition.create({
+    data: {
+      childId: martinaN.id,
+      tag: [TagCondition.FEVER, TagCondition.CHILLS],
+      notes: 'Fiebre de 38,2ºC tras la vuelta de la guardería',
+      timestamp: d('2026-11-18', '20:00'),
+    },
+  });
+  const sintomasHugo = await prisma.condition.create({
+    data: {
+      childId: hugoN.id,
+      tag: [TagCondition.STOMACHACHE, TagCondition.NAUSEA],
+      desciption: 'Dolor de tripa y ganas de vomitar',
+      timestamp: d('2026-11-28', '13:00'),
+    },
+  });
+  await prisma.condition.createMany({
+    data: [
+      { childId: leoN.id, tag: [TagCondition.COUGH, TagCondition.RUNNY_NOSE], desciption: 'Tos seca por la noche', notes: 'Sin fiebre. Suero nasal antes de dormir', timestamp: d('2026-11-29', '21:00') },
+      { childId: leoN.id, tag: [TagCondition.IRRITABILITY, TagCondition.TROUBLE_SLEEPING], notes: 'Se despierta llorando, dientes saliendo', timestamp: d('2026-11-15', '23:00') },
+      { childId: alba.id, tag: [TagCondition.HEADACHE], notes: 'Le duele la cabeza después del colegio', timestamp: d('2026-11-27', '18:00') },
+      { childId: inesN.id, tag: [TagCondition.DIZZINESS], notes: 'Se mareó al levantarse de la siesta', timestamp: d('2026-11-25', '16:00') },
+      { childId: hugoN.id, tag: [TagCondition.SWOLLEN_GLANDS], desciption: 'Ganglios inflamados en el cuello', timestamp: d('2026-10-02', '18:00') },
+      { childId: martinaN.id, tag: [TagCondition.RASH], notes: 'Pequeñas manchas en las mejillas, sin picor', timestamp: d('2026-10-20', '12:00') },
+    ],
+  });
+
+  await prisma.medicine.createMany({
+    data: [
+      { name: 'Vitamina D (gotas)', dosage: '400 UI (una gota al día)', intervalHours: 24, startDate: d('2026-11-01', '09:00'), instructions: 'Cada mañana, sin fecha de fin', childId: leoN.id },
+      { name: 'Suero nasal (lavados)', dosage: '2 gotas en cada fosa', intervalHours: 12, startDate: d('2026-11-29', '20:30'), endDate: d('2026-12-06', '20:30'), instructions: 'Antes de las tomas y de dormir', childId: leoN.id },
+    ],
+  });
+  await prisma.medicine.create({
+    data: {
+      name: 'Sulfato ferroso (jarabe)',
+      dosage: '2 ml',
+      intervalHours: 24,
+      startDate: d('2026-11-20', '09:00'),
+      endDate: d('2027-01-20', '09:00'),
+      instructions: 'Dar con zumo de naranja, lejos de la leche',
+      childId: inesN.id,
+      diseaseId: anemiaInes.id,
+      conditionId: cansancioInes.id,
+    },
+  });
+  const cetirizina = await prisma.medicine.create({
+    data: {
+      name: 'Cetirizina 5mg/5ml',
+      dosage: '5 ml',
+      intervalHours: 24,
+      startDate: d('2026-11-25', '21:00'),
+      endDate: d('2026-12-15', '21:00'),
+      instructions: 'Por la noche. Puede dar somnolencia',
+      childId: alba.id,
+      diseaseId: rinitisAlba.id,
+      conditionId: alergiaAlba.id,
+    },
+  });
+  await prisma.medicine.create({
+    data: {
+      name: 'Jarabe antitusígeno',
+      dosage: '5 ml',
+      intervalHours: 8,
+      startDate: d('2026-12-26', '20:00'),
+      endDate: d('2026-12-31', '20:00'),
+      instructions: 'Solo por la noche',
+      childId: alba.id,
+    },
+  });
+  await prisma.medicine.create({
+    data: {
+      name: 'Suero oral',
+      dosage: '50 ml',
+      intervalHours: 2,
+      startDate: d('2026-11-28', '10:00'),
+      endDate: d('2026-12-01', '10:00'),
+      instructions: 'Pequeños sorbos entre comidas',
+      childId: hugoN.id,
+      conditionId: sintomasHugo.id,
+    },
+  });
+  const paracetamolMartina = await prisma.medicine.create({
+    data: {
+      name: 'Paracetamol 120mg/5ml',
+      dosage: '2,5 ml',
+      intervalHours: 6,
+      startDate: d('2026-11-18', '20:00'),
+      endDate: d('2026-11-21', '20:00'),
+      instructions: 'Solo si la fiebre supera los 38,5ºC',
+      childId: martinaN.id,
+      conditionId: fiebreMartina.id,
+    },
+  });
+  await prisma.medicine.create({
+    data: {
+      name: 'Amoxicilina 125mg/5ml',
+      dosage: '6 ml',
+      intervalHours: 8,
+      startDate: d('2026-10-30', '08:00'),
+      endDate: d('2026-11-06', '08:00'),
+      instructions: 'Terminar todo el tratamiento aunque mejore',
+      childId: hugoN.id,
+      diseaseId: sobrepesoHugo.id,
+    },
+  });
+
+  // 7E.3 Calendario: todos los tipos de evento, muy cargado en diciembre (17 de diciembre = feria)
+  const feriaLeo = await prisma.event.create({
+    data: ev(leoN.id, 'Feria de Navidad', '2026-12-17', EventType.GENERAL, { hora: '11:00', description: 'Feria de Navidad del colegio. Stand de manualidades', notification: true }),
+  });
+  const feriaInes = await prisma.event.create({
+    data: ev(inesN.id, 'Feria de Navidad', '2026-12-17', EventType.GENERAL, { hora: '11:00', description: 'Feria de Navidad. Le toca la rifa' }),
+  });
+  await prisma.event.create({
+    data: ev(alba.id, 'Feria de Navidad', '2026-12-17', EventType.GENERAL, { hora: '11:00', description: 'Feria de Navidad. Concurso de dibujo' }),
+  });
+  await prisma.event.create({
+    data: ev(martinaN.id, 'Feria de Navidad de la guardería', '2026-12-17', EventType.GENERAL, { hora: '17:00', description: 'Feria de la guardería con las familias' }),
+  });
+  const feriaHugo = await prisma.event.create({
+    data: ev(hugoN.id, 'Feria de Navidad', '2026-12-17', EventType.GENERAL, { hora: '11:30', description: 'Feria de Navidad del colegio. Hugo actúa con su clase', notification: true }),
+  });
+
+  await prisma.event.createMany({
+    data: [
+      // Leo (15 meses)
+      ev(leoN.id, 'Consulta por tos nocturna', '2026-11-30', EventType.MEDICAL_APPOINTMENT, { hora: '18:30', description: 'Sin fiebre. Revisión de garganta' }),
+      ev(leoN.id, 'Revisión de los 15 meses', '2026-12-03', EventType.MEDICAL_APPOINTMENT, { hora: '10:00', description: 'Peso, talla y desarrollo motor y del lenguaje', notification: true }),
+      ev(leoN.id, 'Vacuna gripe (2ª dosis)', '2026-12-05', EventType.VACCINE, { hora: '09:30', description: 'Segunda dosis de la temporada', notification: true }),
+      ev(leoN.id, 'Vitamina D: recordatorio', '2026-12-09', EventType.MEDICINE, { hora: '09:00', description: 'Una gota diaria' }),
+      ev(leoN.id, 'Taller de baile para bebés', '2026-12-12', EventType.GENERAL, { hora: '11:00' }),
+      ev(leoN.id, 'Cena de Nochebuena con los abuelos', '2026-12-24', EventType.GENERAL, { hora: '21:00' }),
+      ev(leoN.id, 'Revisión de cadera (ecografía)', '2027-01-12', EventType.MEDICAL_APPOINTMENT, { hora: '09:00' }),
+      ev(leoN.id, 'Vacuna meningococo (refuerzo)', '2027-01-20', EventType.VACCINE, { hora: '10:00' }),
+      ev(leoN.id, 'Clase de psicomotricidad', '2027-02-14', EventType.GENERAL, { hora: '17:30' }),
+      ev(leoN.id, 'Jarabe de hierro: inicio', '2027-03-08', EventType.MEDICINE, { hora: '20:00' }),
+
+      // Inés (3 años, peso bajo)
+      ev(inesN.id, 'Revisión de la anemia', '2026-10-15', EventType.MEDICAL_APPOINTMENT, { hora: '10:00', description: 'Diagnóstico inicial' }),
+      ev(inesN.id, 'Taller de inglés', '2026-11-16', EventType.GENERAL, { hora: '17:00' }),
+      ev(inesN.id, 'Valoración nutricional', '2026-12-04', EventType.MEDICAL_APPOINTMENT, { hora: '09:30', description: 'Peso por debajo de la curva. Plan de alimentación', notification: true }),
+      ev(inesN.id, 'Ensayo del villancico del cole', '2026-12-07', EventType.GENERAL, { hora: '17:00' }),
+      ev(inesN.id, 'Gripe 2026-2027', '2026-12-10', EventType.VACCINE, { hora: '10:00', notification: true }),
+      ev(inesN.id, 'Suplemento de hierro: toma de la mañana', '2026-12-14', EventType.MEDICINE, { hora: '09:00' }),
+      ev(inesN.id, 'Analítica de sangre (hemoglobina)', '2026-12-18', EventType.MEDICAL_APPOINTMENT, { hora: '09:00', notification: true }),
+      ev(inesN.id, 'Campamento de Navidad', '2026-12-21', EventType.GENERAL, { hora: '09:00' }),
+      ev(inesN.id, 'Dentista', '2026-12-29', EventType.MEDICAL_APPOINTMENT, { hora: '16:00' }),
+      ev(inesN.id, 'Visita de los Reyes Magos', '2027-01-05', EventType.GENERAL, { hora: '18:00' }),
+      ev(inesN.id, 'Suplemento de hierro: revisión', '2027-01-20', EventType.MEDICINE, { hora: '10:00' }),
+      ev(inesN.id, 'Revisión oftalmológica', '2027-02-03', EventType.MEDICAL_APPOINTMENT, { hora: '11:00' }),
+
+      // Alba (6 años y 9 meses, alergias)
+      ev(alba.id, 'Crisis de alergia en el parque', '2026-11-20', EventType.MEDICAL_APPOINTMENT, { hora: '17:30', description: 'Urgencias leves. Antihistamínico' }),
+      ev(alba.id, 'Natación', '2026-12-03', EventType.GENERAL, { hora: '17:00' }),
+      ev(alba.id, 'Alergólogo: pruebas de alergia', '2026-12-07', EventType.MEDICAL_APPOINTMENT, { hora: '10:00', description: 'Pruebas cutáneas y control del asma', notification: true }),
+      ev(alba.id, 'Campaña de vacunación escolar (tétanos)', '2026-12-11', EventType.VACCINE, { hora: '09:00' }),
+      ev(alba.id, 'Concurso de dibujo', '2026-12-19', EventType.GENERAL, { hora: '10:00' }),
+      ev(alba.id, 'Revisión del niño sano (6 años)', '2026-12-23', EventType.MEDICAL_APPOINTMENT, { hora: '09:00' }),
+      ev(alba.id, 'Jarabe antitusígeno: inicio', '2026-12-27', EventType.MEDICINE, { hora: '20:00' }),
+      ev(alba.id, 'Inicio del trimestre', '2027-01-09', EventType.GENERAL, { hora: '08:30' }),
+      ev(alba.id, 'Optometría', '2027-01-22', EventType.MEDICAL_APPOINTMENT, { hora: '17:00' }),
+      ev(alba.id, 'Refuerzo DTPa (6 años)', '2027-02-16', EventType.VACCINE, { hora: '09:30', notification: true }),
+      ev(alba.id, 'Excursión de primavera', '2027-03-01', EventType.GENERAL, { hora: '09:00' }),
+
+      // Martina (22 meses, guardería)
+      ev(martinaN.id, 'Fiebre y tos tras la guardería', '2026-11-18', EventType.MEDICAL_APPOINTMENT, { description: 'Revisión telefónica con el pediatra' }),
+      ev(martinaN.id, 'Revisión de los 22 meses', '2026-12-04', EventType.MEDICAL_APPOINTMENT, { hora: '10:30', notification: true }),
+      ev(martinaN.id, 'Meningococo B (refuerzo)', '2026-12-05', EventType.VACCINE, { hora: '09:30', notification: true }),
+      ev(martinaN.id, 'Fiesta de Navidad de la guardería', '2026-12-08', EventType.GENERAL, { hora: '17:00' }),
+      ev(martinaN.id, 'Vitamina D (gotas)', '2026-12-10', EventType.MEDICINE, { hora: '09:00' }),
+      ev(martinaN.id, 'Taller de cocina con la guardería', '2026-12-19', EventType.GENERAL, { hora: '11:00' }),
+      ev(martinaN.id, 'Revisión por tos', '2026-12-26', EventType.MEDICAL_APPOINTMENT, { hora: '16:00' }),
+      ev(martinaN.id, 'Vuelta a la guardería tras Navidad', '2027-01-07', EventType.GENERAL, { hora: '08:30' }),
+      ev(martinaN.id, 'Revisión de los 2 años', '2027-02-10', EventType.MEDICAL_APPOINTMENT, { hora: '10:00' }),
+      ev(martinaN.id, 'Neumococo (refuerzo)', '2027-02-24', EventType.VACCINE, { hora: '09:00' }),
+      ev(martinaN.id, 'Paracetamol si hay fiebre', '2027-03-15', EventType.MEDICINE, { hora: '20:00' }),
+
+      // Hugo (3 años, sobrepeso en seguimiento)
+      ev(hugoN.id, 'Otitis: revisión', '2026-06-26', EventType.MEDICAL_APPOINTMENT, { hora: '11:00' }),
+      ev(hugoN.id, 'Amoxicilina: primera toma', '2026-10-30', EventType.MEDICINE, { hora: '08:00', description: '6 ml cada 8 horas durante 7 días' }),
+      ev(hugoN.id, 'Revisión de los 3 años', '2026-12-03', EventType.MEDICAL_APPOINTMENT, { hora: '11:00', notification: true }),
+      ev(hugoN.id, 'Endocrino infantil: valoración de peso', '2026-12-06', EventType.MEDICAL_APPOINTMENT, { hora: '09:30', description: 'Seguimiento del sobrepeso', notification: true }),
+      ev(hugoN.id, 'Antitérmico (si hay fiebre)', '2026-12-09', EventType.MEDICINE, { hora: '20:00' }),
+      ev(hugoN.id, 'Clase de natación', '2026-12-12', EventType.GENERAL, { hora: '17:00' }),
+      ev(hugoN.id, 'Gripe 2026-2027', '2026-12-20', EventType.VACCINE, { hora: '10:00' }),
+      ev(hugoN.id, 'Belén viviente', '2026-12-23', EventType.GENERAL, { hora: '18:00' }),
+      ev(hugoN.id, 'Suero oral (si hay diarrea)', '2026-12-30', EventType.MEDICINE, { hora: '10:00' }),
+      ev(hugoN.id, 'Logopedia', '2027-01-14', EventType.MEDICAL_APPOINTMENT, { hora: '16:30' }),
+      ev(hugoN.id, 'Campus de invierno', '2027-02-06', EventType.GENERAL, { hora: '09:00' }),
+      ev(hugoN.id, 'Triple vírica (2ª dosis)', '2027-03-02', EventType.VACCINE, { hora: '10:00' }),
+    ],
+  });
+
+  // Hilo de Sofía Navarro (PRO) sobre vacunas para la guardería, citado en las notificaciones
+  const hiloVacunasGuarderia = await prisma.thread.create({
+    data: {
+      title: '¿Qué vacunas os pidieron antes de entrar a la guardería?',
+      content: 'Martina empieza en la guardería en septiembre y Hugo ya va al cole. ¿Os pidieron algún certificado de vacunas extra o solo la cartilla?',
+      createdAt: d('2026-11-15'),
+      ownerId: sofia.id,
+      tags: { connect: [{ id: tagSalud.id }, { id: tagDesarrollo.id }] },
+    },
+  });
+  const respuestaVacunasLaura = await prisma.message.create({
+    data: {
+      content: 'Nosotros llevamos siempre una copia de la cartilla en la mochila. Nos la pidieron el primer día.',
+      createdAt: d('2026-11-16'),
+      authorId: laura.id,
+      threadId: hiloVacunasGuarderia.id,
+    },
+  });
+  await prisma.message.create({
+    data: {
+      content: 'Solo la cartilla al día. Algunas guarderías piden el certificado de la gripe en otoño; mira el reglamento de la tuya.',
+      createdAt: d('2026-11-16', '12:00'),
+      authorId: elena.id,
+      threadId: hiloVacunasGuarderia.id,
+      parentId: respuestaVacunasLaura.id,
+      likesCount: 1,
+      likes: { create: [{ userId: sofia.id }] },
+    },
+  });
+
+  // 7E.4 Notificaciones de todos los tipos y estados (PENDING, SENT, FAILED, CANCELLED)
+  const admin = await prisma.user.findFirstOrThrow({ where: { email: 'admin@example.com' } });
+  const vacunaLeo = await prisma.vaccine.findFirstOrThrow({ where: { childId: leoN.id, name: 'Gripe 2026-2027 (2ª dosis)' } });
+  const vacunaHugo = await prisma.vaccine.findFirstOrThrow({ where: { childId: hugoN.id, name: 'Gripe 2026-2027' } });
+
+  await prisma.notification.createMany({
+    data: [
+      // Laura (NO PRO)
+      {
+        type: NotificationType.EVENT,
+        title: 'Feria de Navidad el 17 de diciembre',
+        body: 'Leo tiene la feria de Navidad del colegio a las 11:00. No olvides el disfraz.',
+        scheduledAt: d('2026-12-16', '18:00'),
+        status: NotificationStatus.PENDING,
+        userId: laura.id,
+        eventId: feriaLeo.id,
+        data: { screen: 'Calendario', eventId: feriaLeo.id, childName: 'Leo' },
+      },
+      {
+        type: NotificationType.MEDICINE,
+        title: 'Toma de medicación: Cetirizina',
+        body: 'Toca dar 5 ml de Cetirizina a Alba por la noche.',
+        scheduledAt: d('2026-12-10', '21:00'),
+        status: NotificationStatus.PENDING,
+        userId: laura.id,
+        medicineId: cetirizina.id,
+        data: { screen: 'MedicineDetail', medicineId: cetirizina.id },
+      },
+      {
+        type: NotificationType.VACCINE,
+        title: 'Vacuna próxima: gripe de Leo',
+        body: 'Leo tiene pendiente la segunda dosis de la gripe el 5 de diciembre.',
+        scheduledAt: d('2026-12-04', '09:00'),
+        status: NotificationStatus.PENDING,
+        userId: laura.id,
+        vaccineId: vacunaLeo.id,
+        data: { screen: 'Vaccines', vaccineId: vacunaLeo.id },
+      },
+      {
+        type: NotificationType.SYSTEM,
+        title: 'Recuerda: la feria es el 17 de diciembre',
+        body: 'Esta semana hay feria en el colegio de Leo, Inés y Alba. Revisa el calendario.',
+        scheduledAt: d('2026-12-14', '09:00'),
+        status: NotificationStatus.PENDING,
+        userId: laura.id,
+        data: { screen: 'Calendario' },
+      },
+      {
+        type: NotificationType.EVENT,
+        title: 'Recordatorio: consulta por fiebre',
+        body: 'Recordatorio de la consulta de Inés. No se pudo enviar.',
+        scheduledAt: d('2026-11-30', '08:00'),
+        status: NotificationStatus.FAILED,
+        userId: laura.id,
+        data: { screen: 'Calendario' },
+      },
+      {
+        type: NotificationType.COMMUNITY,
+        title: 'Nuevas respuestas en el foro',
+        body: 'Tu mensaje sobre la introducción del BLW tiene respuestas nuevas.',
+        scheduledAt: d('2026-11-28', '19:00'),
+        sentAt: d('2026-11-28', '19:00'),
+        status: NotificationStatus.SENT,
+        userId: laura.id,
+        data: { screen: 'Foro', threadId: hiloBLW.id },
+      },
+      // Sofía Navarro (PRO)
+      {
+        type: NotificationType.EVENT,
+        title: 'Feria de Navidad de Hugo',
+        body: 'Hugo actúa en la feria del colegio el 17 de diciembre a las 11:30.',
+        scheduledAt: d('2026-12-16', '18:00'),
+        status: NotificationStatus.PENDING,
+        userId: sofia.id,
+        eventId: feriaHugo.id,
+        data: { screen: 'Calendario', eventId: feriaHugo.id, childName: 'Hugo' },
+      },
+      {
+        type: NotificationType.VACCINE,
+        title: 'Vacuna próxima: gripe de Hugo',
+        body: 'Hugo tiene pendiente la vacuna de la gripe de la temporada.',
+        scheduledAt: d('2026-12-18', '09:00'),
+        status: NotificationStatus.PENDING,
+        userId: sofia.id,
+        vaccineId: vacunaHugo.id,
+        data: { screen: 'Vaccines', vaccineId: vacunaHugo.id },
+      },
+      {
+        type: NotificationType.MEDICINE,
+        title: 'Toma de medicación: Paracetamol',
+        body: 'Recordatorio de paracetamol para Martina.',
+        scheduledAt: d('2026-11-18', '20:00'),
+        sentAt: d('2026-11-18', '20:00'),
+        status: NotificationStatus.SENT,
+        userId: sofia.id,
+        medicineId: paracetamolMartina.id,
+        data: { screen: 'MedicineDetail', medicineId: paracetamolMartina.id },
+      },
+      {
+        type: NotificationType.COMMUNITY,
+        title: 'Nueva respuesta en tu hilo de vacunas',
+        body: 'Laura ha respondido a tu pregunta sobre las vacunas para la guardería.',
+        scheduledAt: d('2026-11-29', '18:00'),
+        sentAt: d('2026-11-29', '18:00'),
+        status: NotificationStatus.SENT,
+        userId: sofia.id,
+        data: { screen: 'Foro', threadId: hiloVacunasGuarderia.id },
+      },
+      {
+        type: NotificationType.EVENT,
+        title: 'Cita de Martina cancelada',
+        body: 'La cita del 1 de diciembre se ha cancelado. Te avisaremos si se reprograma.',
+        scheduledAt: d('2026-12-01', '09:00'),
+        status: NotificationStatus.CANCELLED,
+        userId: sofia.id,
+        data: { screen: 'Calendario' },
+      },
+      // Administración
+      {
+        type: NotificationType.SYSTEM,
+        title: 'Reporte pendiente en el foro',
+        body: 'Hay reportes pendientes de revisión en el panel de moderación.',
+        scheduledAt: d('2026-12-02', '08:00'),
+        status: NotificationStatus.PENDING,
+        userId: admin.id,
+        data: { screen: 'AdminPanel' },
+      },
+      {
+        type: NotificationType.SYSTEM,
+        title: 'Copia de seguridad realizada',
+        body: 'La copia de seguridad de la base de datos se completó sin incidencias.',
+        scheduledAt: d('2026-11-30', '03:00'),
+        sentAt: d('2026-11-30', '03:00'),
+        status: NotificationStatus.SENT,
+        userId: admin.id,
+        data: { screen: 'Home' },
+      },
+    ],
+  });
+
+  // 7E.5 Foro: usuarios temporales para dar vida a las conversaciones (el hilo grande no se toca)
+  const usuariosTemporales = [
+    { email: 'irene.temp@example.com', name: 'Irene', surname: 'Campos', profileRole: 'MOTHER', role: Role.USER },
+    { email: 'javier.temp@example.com', name: 'Javier', surname: 'Torres', profileRole: 'FATHER', role: Role.USER },
+    { email: 'nerea.temp@example.com', name: 'Nerea', surname: 'Blanco', profileRole: 'MOTHER', role: Role.PRO },
+    { email: 'andres.temp@example.com', name: 'Andrés Vidal (pediatra)', surname: 'Vidal', profileRole: 'FATHER', role: Role.PRO, isPediatrician: true },
+    { email: 'rocio.temp@example.com', name: 'Rocío', surname: 'Medina', profileRole: 'MOTHER', role: Role.USER },
+    { email: 'tomas.temp@example.com', name: 'Tomás', surname: 'Serrano', profileRole: 'FATHER', role: Role.USER },
+  ];
+  const creados: { id: number }[] = [];
+  for (const u of usuariosTemporales) {
+    creados.push(
+      await prisma.user.create({
+        data: {
+          email: u.email,
+          name: u.name,
+          surname: u.surname,
+          profileRole: u.profileRole as 'MOTHER' | 'FATHER',
+          password: `hashed_password_${u.email.split('.')[0]}`,
+          role: u.role,
+          isPediatrician: u.isPediatrician ?? false,
+          createdAt: d('2026-03-01'),
+        },
+      }),
+    );
+  }
+  const [ireneU, javierU, neraU, andresU, rocioU, tomasU] = creados;
+  const adminU = admin;
+  // Nota: "neraU" es Nerea (usuario PRO temporal)
+
+  const tagAlergias = await prisma.tag.create({ data: { name: 'Alergias' } });
+  const tagVacunas = await prisma.tag.create({ data: { name: 'Vacunas' } });
+  const tagEscolar = await prisma.tag.create({ data: { name: 'Escolar' } });
+  const tagEmociones = await prisma.tag.create({ data: { name: 'Emociones' } });
+  const tagCrecimiento = await prisma.tag.create({ data: { name: 'Crecimiento' } });
+
+  const crearHilo = (autor: { id: number }, titulo: string, contenido: string, fecha: string, tags: { id: number }[]) =>
+    prisma.thread.create({
+      data: {
+        title: titulo,
+        content: contenido,
+        createdAt: d(fecha),
+        ownerId: autor.id,
+        tags: { connect: tags.map((t) => ({ id: t.id })) },
+      },
+    });
+
+  const responderForo = (
+    hilo: { id: number },
+    autor: { id: number },
+    texto: string,
+    fecha: string,
+    opciones: { padre?: { id: number }; likes?: { id: number }[] } = {},
+  ) =>
+    prisma.message.create({
+      data: {
+        content: texto,
+        createdAt: d(fecha),
+        authorId: autor.id,
+        threadId: hilo.id,
+        parentId: opciones.padre?.id,
+        likesCount: opciones.likes?.length ?? 0,
+        likes: opciones.likes?.length ? { create: opciones.likes.map((u) => ({ userId: u.id })) } : undefined,
+      },
+    });
+
+  // Hilo 1: nutrición infantil
+  const hiloComida = await crearHilo(
+    ireneU,
+    'Mi hijo de 3 años no quiere comer verdura, ¿trucos?',
+    'Lleva meses rechazando cualquier verdura. Nos da miedo que no coma bien. ¿Qué os ha funcionado?',
+    '2026-11-20',
+    [tagNutricion, tagDesarrollo],
+  );
+  const comidaAndres = await responderForo(
+    hiloComida,
+    andresU,
+    'Ofrécela en cantidades pequeñas y sin presión. Un niño puede necesitar entre 10 y 15 intentos para aceptar un alimento nuevo.',
+    '2026-11-20',
+    { likes: [ireneU, javierU, rocioU] },
+  );
+  await responderForo(hiloComida, ireneU, 'Gracias, lo probaré con la crema de verduras sin trozos.', '2026-11-21', { padre: comidaAndres });
+  const comidaRocio = await responderForo(
+    hiloComida,
+    rocioU,
+    'A nosotros nos funcionó hacer la verdura "con forma" y que la prepare el niño con el molde.',
+    '2026-11-22',
+    { padre: comidaAndres, likes: [ireneU] },
+  );
+  await responderForo(hiloComida, javierU, 'Nosotros la servimos en el plato sin mezclar y dejamos que la pinche con los dedos.', '2026-11-22', { likes: [andresU] });
+  await responderForo(hiloComida, tomasU, 'Lo de los intentos es clave. Al 8º o 9º intento ya acepta la mitad.', '2026-11-25', { padre: comidaRocio });
+
+  // Hilo 2: emociones
+  const hiloMiedo = await crearHilo(
+    javierU,
+    'Hijo de 6 años con miedo a la oscuridad, ¿cómo lo habéis manejado?',
+    'Desde hace un mes no quiere dormir solo. Hemos probado de todo y no sabemos qué más hacer.',
+    '2026-11-12',
+    [tagEmociones],
+  );
+  const miedoNerea = await responderForo(
+    hiloMiedo,
+    neraU,
+    'Luz tenue, rutina de cuento y dejar la puerta entreabierta. Si dura más de 3 meses o le impide dormir, consultadlo con el pediatra.',
+    '2026-11-12',
+    { likes: [javierU, rocioU] },
+  );
+  await responderForo(hiloMiedo, tomasU, 'Un peluche con linterna nos sirvió. Duró unas dos semanas hasta que dejó de tener miedo.', '2026-11-13', { likes: [javierU] });
+  await responderForo(hiloMiedo, javierU, 'Vamos por ahí. Gracias por contarnos.', '2026-11-13', { padre: miedoNerea });
+
+  // Hilo 3: guía de fiebre (PRO)
+  const hiloFiebre = await crearHilo(
+    neraU,
+    'Guía rápida: cuándo consultar la fiebre en niños',
+    'Resumen de signos de alarma y cuándo acudir al pediatra. No sustituye la consulta médica.',
+    '2026-10-28',
+    [tagSalud, tagCrecimiento],
+  );
+  const fiebreAndres = await responderForo(
+    hiloFiebre,
+    andresU,
+    'Muy buena guía. Añadiría los signos de alarma: letargia, rigidez de cuello y manchas que no desaparecen al presionar el vaso.',
+    '2026-10-28',
+    { likes: [neraU, ireneU, rocioU] },
+  );
+  await responderForo(hiloFiebre, ireneU, 'La guardo en favoritos. Muy útil.', '2026-10-29', { likes: [andresU] });
+  await responderForo(hiloFiebre, tomasU, 'Y la fiebre de más de 3 días en menores de 2 años, ¿cuándo consultar?', '2026-10-30', { padre: fiebreAndres });
+  await responderForo(hiloFiebre, neraU, 'Si pasa de 3 días o si tiene menos de 3 meses con cualquier fiebre, consulta ya.', '2026-10-30', { padre: fiebreAndres, likes: [tomasU] });
+
+  // Hilo 4: alergias y colegio
+  const hiloAlergias = await crearHilo(
+    rocioU,
+    'Alergia al huevo: ¿cómo lo manejáis en el colegio?',
+    'Mi hijo tiene alergia al huevo y empieza el comedor el próximo curso. ¿Qué pedisteis al centro?',
+    '2026-11-03',
+    [tagAlergias, tagEscolar],
+  );
+  await responderForo(hiloAlergias, neraU, 'Pide por escrito el protocolo de alergias al centro y entrega el antihistamínico con receta.', '2026-11-03', { likes: [rocioU] });
+  await responderForo(hiloAlergias, rocioU, 'Ya lo tenemos firmado. El comedor cambió la mantequilla por aceite de girasol.', '2026-11-04', { likes: [ireneU] });
+  await responderForo(hiloAlergias, ireneU, 'Mi hija tiene alergia a frutos secos y les mandé una lista de ingredientes. Muy útil para los cumpleaños.', '2026-11-05', { likes: [rocioU, neraU] });
+
+  // Hilo 5: guardería
+  const hiloMochila = await crearHilo(
+    tomasU,
+    'Empezar la guardería en enero: ¿qué llevar en la mochila?',
+    'Mi hija entra en enero y no sé qué poner en la lista. ¿Algún imprescindible?',
+    '2026-11-18',
+    [tagEscolar],
+  );
+  const mochilaIrene = await responderForo(hiloMochila, ireneU, 'Dos mudas completas, chupete con nombre y una foto familiar. Lo de la foto es lo que más ayuda.', '2026-11-18', { likes: [tomasU, javierU] });
+  await responderForo(hiloMochila, javierU, 'Y la ficha de vacunas actualizada, que la piden el primer día.', '2026-11-19', { likes: [tomasU] });
+  await responderForo(hiloMochila, rocioU, 'Y una mantita de casa. Huele a nosotros y se calma antes.', '2026-11-19', { padre: mochilaIrene });
+
+  // Hilo 6: calendario de vacunas (publicado por el pediatra)
+  const hiloVacunas2026 = await crearHilo(
+    andresU,
+    'Preguntas sobre el calendario de vacunas de este invierno',
+    'Hilo abierto para resolver dudas sobre la gripe, la varicela y los refuerzos de este curso.',
+    '2026-11-10',
+    [tagVacunas],
+  );
+  const gripeIrene = await responderForo(hiloVacunas2026, ireneU, '¿Es necesaria la gripe a partir de los 6 meses este año?', '2026-11-10', { likes: [andresU] });
+  await responderForo(hiloVacunas2026, andresU, 'Sí, la recomendación es anual desde los 6 meses. Hablad con vuestro centro de salud para la cita.', '2026-11-11', { padre: gripeIrene, likes: [ireneU, tomasU] });
+  await responderForo(hiloVacunas2026, tomasU, 'Y el calendario de la comunidad, ¿cambia algo respecto al estatal?', '2026-11-12', { likes: [andresU] });
+  await responderForo(hiloVacunas2026, andresU, 'Se ajusta por comunidad. Mirad el calendario de la vuestra; las dosis principales son las mismas.', '2026-11-12', { likes: [tomasU] });
+
+  // Hilo 7: sueño
+  const hiloDespertares = await crearHilo(
+    ireneU,
+    'Mi peque de 2 años se despierta cada noche, ¿es normal?',
+    'Desde hace dos semanas se despierta a las 3 de la mañana y llora. ¿Pasa a más familias?',
+    '2026-11-24',
+    [tagEmociones],
+  );
+  const despertarNerea = await responderForo(hiloDespertares, neraU, 'Es frecuente entre los 18 y 24 meses. Rutinas fijas y evitar pantallas antes de dormir ayudan mucho.', '2026-11-24', { likes: [ireneU, rocioU] });
+  await responderForo(hiloDespertares, javierU, 'Nosotros: un vaso de agua, la mantita y quedarnos en la puerta 5 minutos. Funciona.', '2026-11-25', { padre: despertarNerea, likes: [ireneU] });
+  await responderForo(hiloDespertares, rocioU, 'Las regresiones de sueño suelen ser a los 18 meses. Pasa en pocas semanas.', '2026-11-26', { likes: [ireneU] });
+
+  // Hilo 8: Navidad y la feria
+  const hiloFeria = await crearHilo(
+    tomasU,
+    '¿Cómo organizáis la Navidad con niños pequeños y la feria del cole?',
+    'Con la feria el 17 y las cenas de Navidad no damos abasto. Qué horarios os funcionan.',
+    '2026-11-27',
+    [tagEscolar],
+  );
+  await responderForo(hiloFeria, rocioU, 'Nosotros hacemos la feria por la mañana y la cena pronto. Si hay siesta, que no falte.', '2026-11-27', { likes: [tomasU, ireneU] });
+  await responderForo(hiloFeria, ireneU, 'La feria es el 17 a las 11, la cena es el 24 a las 21. Organizamos los abuelos por turnos.', '2026-11-28', { likes: [rocioU] });
+
+  // Hilo 9: mensaje dañino para revisar con el panel de moderación (reporte pendiente)
+  const hiloRemedios = await crearHilo(
+    javierU,
+    'Remedios caseros para calmar el llanto de los bebés',
+    'Recopilo lo que os ha funcionado en casa para los cólicos y el llanto.',
+    '2026-11-29',
+    [tagEmociones],
+  );
+  const mielMensaje = await responderForo(
+    hiloRemedios,
+    javierU,
+    'Un poco de miel en el chupete para calmarle al instante. A nosotros nos funcionó con el pequeño.',
+    '2026-11-29',
+    { likes: [] },
+  );
+  await prisma.report.create({
+    data: {
+      reason: 'Consejo peligroso: la miel no se puede dar a menores de 1 año (riesgo de botulismo).',
+      status: ReportStatus.PENDING,
+      targetType: EntityType.MESSAGE,
+      targetId: mielMensaje.id,
+      reporterId: rocioU.id,
+    },
+  });
+
+  // Hilo 10: normas del foro (publicado por Administración)
+  await crearHilo(
+    adminU,
+    'Normas de convivencia del foro',
+    'Respetad a las demás familias, no compartáis datos personales de menores y no publiquéis consejos médicos sin contexto. Los reportes se revisan en el panel de moderación.',
+    '2026-09-01',
+    [],
+  );
 
   // ------------------------------------------------------
   // 8. RECOMENDACIONES FINALES

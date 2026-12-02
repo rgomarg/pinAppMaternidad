@@ -59,6 +59,11 @@ export class CreateChildDto {
     @IsString()
     allergies?: string; 
 
+    // Avatar elegido: identificador de un pingüino predefinido (p. ej. "penguin:2")
+    @IsOptional()
+    @IsString()
+    avatarUrl?: string | null;
+
     @IsNotEmpty()
     @IsNumber()
     parentId!: number;

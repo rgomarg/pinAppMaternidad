@@ -527,6 +527,11 @@ async function loadAllValidSharedChildren(): Promise<SharedChildProfile[]> {
   return valid;
 }
 
+// Olvida todos los perfiles compartidos guardados en este móvil (reinicio de la demostración)
+export async function clearSharedChildren(): Promise<void> {
+  await persistSharedChildren([]);
+}
+
 export async function loadSharedChildren(userId: number | null): Promise<SharedChildProfile[]> {
   if (userId == null) {
     return [];

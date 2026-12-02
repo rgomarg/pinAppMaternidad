@@ -21,6 +21,7 @@ import { getUser, updateUser, type ProfileUpdate, type ProfileUser } from '../ap
 import { applyNotificationPreferences } from '../services/notificationService';
 import { COLORS, SHADOWS } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
+import DemoResetModal from '../components/DemoResetModal';
 
 const BLUE = COLORS.primary;
 const MUTED = COLORS.muted;
@@ -179,6 +180,19 @@ export default function ProfileScreen() {
     }
   };
 
+  // Panel oculto de desarrolladores: 5 toques en el título con menos de 600 ms entre ellos
+  const [devPanelOpen, setDevPanelOpen] = useState(false);
+  const titleTaps = useRef({ count: 0, last: 0 });
+  const onTitlePress = () => {
+    const now = Date.now();
+    titleTaps.current.count = now - titleTaps.current.last < 600 ? titleTaps.current.count + 1 : 1;
+    titleTaps.current.last = now;
+    if (titleTaps.current.count >= 5) {
+      titleTaps.current.count = 0;
+      setDevPanelOpen(true);
+    }
+  };
+
   // Descarta los cambios no guardados y vuelve atrás
   const cancel = () => {
     if (user) setForm(toForm(user));
@@ -206,7 +220,10 @@ export default function ProfileScreen() {
         <Pressable onPress={cancel} className="w-20" accessibilityRole="button" accessibilityLabel="Volver sin guardar">
           <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
         </Pressable>
-        <Text className="font-figtree-medium text-[22px] text-nanny-text">Mi perfil</Text>
+        {/* 5 toques seguidos abren el panel oculto de desarrolladores (reinicio de roles de la demo) */}
+        <Pressable onPress={onTitlePress} accessible={false}>
+          <Text className="font-figtree-medium text-[22px] text-nanny-text">Mi perfil</Text>
+        </Pressable>
         <Pressable onPress={save} disabled={saving || !form} className="w-20 items-end" accessibilityRole="button">
           {saving ? <ActivityIndicator size="small" color={BLUE} /> : <Text className="font-figtree-medium text-[16px] text-nanny-text">Guardar</Text>}
         </Pressable>
@@ -325,6 +342,7 @@ export default function ProfileScreen() {
           <Text className="font-figtree text-[16px] text-nanny-text">Cancelar cambios</Text>
         </Pressable>
       </ScrollView>
+      <DemoResetModal visible={devPanelOpen} onClose={() => setDevPanelOpen(false)} />
     </KeyboardAvoidingView>
   );
 }

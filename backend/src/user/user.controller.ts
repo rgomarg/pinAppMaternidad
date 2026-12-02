@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -25,6 +25,13 @@ export class UserController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.userService.update(+id, updateUserDto);
+  }
+
+  // Cambio de plan USER -> PRO (sin pasarela de pago por ahora).
+  // 404 si no existe, 403 si está bloqueado, 409 si ya es PRO o ADMIN.
+  @Post(':id/upgrade-pro')
+  upgradeToPro(@Param('id', ParseIntPipe) id: number) {
+    return this.userService.upgradeToPro(id);
   }
 
   @Delete(':id')

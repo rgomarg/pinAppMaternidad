@@ -102,7 +102,6 @@ export default function ThreadListScreen() {
             <View style={{ marginHorizontal: -20, marginBottom: 12 }}>
               <HeroHeader
                 title="Foro de Familias"
-                subtitle="Explora los temas de conversación más recientes"
                 illustration={
                   <Image
                     source={require('../../../assets/penguin-peek.png')}
@@ -111,7 +110,6 @@ export default function ThreadListScreen() {
                     accessibilityIgnoresInvertColors
                   />
                 }
-                userName={activeUser?.name}
                 avatarUrl={activeUser?.avatarUrl}
                 onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
                 actions={
@@ -184,12 +182,12 @@ export default function ThreadListScreen() {
           )}
         />
 
-      {/* Botón "+" blanco centrado abajo, como el resto de pantallas principales */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
+      {/* Botón "+" redondo, abajo a la derecha */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 20, bottom: 24, alignItems: 'flex-end' }}>
         <TouchableOpacity
           onPress={openNewThread}
-          style={[{ backgroundColor: COLORS.surface }, SHADOWS.floating]}
-          className="h-14 w-14 items-center justify-center rounded-2xl"
+          style={[{ backgroundColor: COLORS.selected }, SHADOWS.floating]}
+          className="h-14 w-14 items-center justify-center rounded-full"
           accessibilityRole="button"
           accessibilityLabel="Nuevo hilo"
         >
