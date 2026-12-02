@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -26,6 +26,17 @@ export default function MejorarPlanScreen() {
 
   const alreadyPro = selectedUserRole === 'PRO' || selectedUserRole === 'ADMIN';
 
+  // Tras el éxito se vuelve atrás solo. El temporizador vive en un efecto para que se cancele si
+  // la pantalla se cierra antes; si se cerró mientras aún cargaba, el efecto ni siquiera llega a ejecutarse.
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => {
+      // Durante la animación de salida la pantalla sigue montada: solo vuelve si aún está delante
+      if (navigation.isFocused() && navigation.canGoBack()) navigation.goBack();
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, [done, navigation]);
+
   const upgrade = async () => {
     if (selectedUserId == null) {
       setError('No se ha seleccionado ningún usuario.');
@@ -38,7 +49,6 @@ export default function MejorarPlanScreen() {
       // Al cambiar el rol del contexto, historial, foro, recomendaciones y pestañas se desbloquean al instante
       setSelectedUserRole('PRO');
       setDone(true);
-      setTimeout(() => navigation.goBack(), 1800);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cambiar el plan. Inténtalo de nuevo.');
     } finally {
