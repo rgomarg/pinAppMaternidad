@@ -27,8 +27,9 @@ export class UserService {
     return 'This action adds a new user';
   }
 
+  // Selector de perfiles: los usuarios solo del foro no se ofrecen
   findAll() {
-    return this.prisma.user.findMany({});
+    return this.prisma.user.findMany({ where: { isForumOnly: false } });
   }
 
   findOne(id: number) {

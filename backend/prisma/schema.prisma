@@ -123,6 +123,7 @@ model User {
   createdAt     DateTime  @default(now())
   pushToken     String?   //Guarda el ExponentPushToken del movil que sea el user  
   blockedAt     DateTime? // Moderación: si tiene fecha, el usuario está bloqueado y su contenido se oculta del público
+  isForumOnly   Boolean   @default(false) // Solo participa en el foro: no aparece en el selector de perfiles
 
   // Relaciones
   children      Child[]
