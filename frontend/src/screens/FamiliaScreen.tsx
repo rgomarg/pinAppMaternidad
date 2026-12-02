@@ -521,33 +521,34 @@ function ChildPickerScreen() {
 
   return (
     <Shell hero>
-      <HeroHeader
-        title="Libro de Familia"
-        subtitle="Pulsa para ver su información médica"
-        illustration={
-          <Image
-            source={require('../../assets/penguins-family.png')}
-            style={{ width: 130, height: 130 * (187 / 218) }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        }
-        userName={userName}
-        avatarUrl={userAvatarUrl}
-        onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
-        actions={
-          <TouchableOpacity
-            onPress={handleOpenScanQr}
-            accessibilityRole="button"
-            accessibilityLabel="Leer QR"
-            className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
-          >
-            <Ionicons name="scan-outline" size={19} color={palette.blue} />
-          </TouchableOpacity>
-        }
-      />
-
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
+        {/* La cabecera va dentro del scroll para que se desplace con el contenido */}
+        <HeroHeader
+          title="Libro de Familia"
+          subtitle="Pulsa para ver su información médica"
+          illustration={
+            <Image
+              source={require('../../assets/penguins-family.png')}
+              style={{ width: 130, height: 130 * (187 / 218) }}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          }
+          userName={userName}
+          avatarUrl={userAvatarUrl}
+          onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
+          actions={
+            <TouchableOpacity
+              onPress={handleOpenScanQr}
+              accessibilityRole="button"
+              accessibilityLabel="Leer QR"
+              className="h-10 w-10 items-center justify-center rounded-full bg-white/80"
+            >
+              <Ionicons name="scan-outline" size={19} color={palette.blue} />
+            </TouchableOpacity>
+          }
+        />
+        <View style={{ paddingHorizontal: 20, paddingTop: 28 }}>
         {userId === null && combinedChildren.length === 0 && (
           <View className="mb-6 px-1">
             <Text style={{ color: palette.text }} className="font-figtree-semibold text-subtitle">
@@ -581,6 +582,7 @@ function ChildPickerScreen() {
             <Ionicons name="add" size={26} color={palette.text} />
           </TouchableOpacity>
         )}
+        </View>
       </ScrollView>
     </Shell>
   );
