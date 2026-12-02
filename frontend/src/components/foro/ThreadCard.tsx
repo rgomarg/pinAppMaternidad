@@ -30,8 +30,8 @@ export default function ThreadCard({ thread, onPress }: Props) {
       <View className="mt-6 flex-row items-center">
         <View className="flex-1 flex-row flex-wrap gap-2">
           {thread.tags.map((tag) => (
-            <View key={tag.id} className="rounded-full bg-nanny-placeholder px-3 py-1">
-              <Text className="font-figtree text-[13px] text-white">{tag.name}</Text>
+            <View key={tag.id} className="rounded-full bg-nanny-selected px-3 py-1">
+              <Text className="font-figtree text-[13px] text-nanny-text">{tag.name}</Text>
             </View>
           ))}
         </View>

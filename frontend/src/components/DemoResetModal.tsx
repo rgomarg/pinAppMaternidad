@@ -1,79 +1,109 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
-import { resetDemoRoles } from '../api/demo';
-import { getUser } from '../api/user';
-import { useFamilySelection } from '../context/FamilySelectionContext';
+import { ActivityIndicator, Alert, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { resetDemoDatabase } from '../api/demo';
+import { useRestartApp } from '../context/AppSessionContext';
+import { clearLocalDemoData } from '../services/demoCleanup';
 import { COLORS } from '../theme';
 
 // Panel oculto para desarrolladores (se abre con 5 toques seguidos en el título de "Mi perfil").
-// Devuelve a los usuarios del seed a su rol original, por ejemplo tras una demo de "Mejorar a PRO".
+// Reinicia la base de datos al seed y la app a su estado inicial, para el siguiente visitante.
 export default function DemoResetModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { selectedUserId, setSelectedUserRole } = useFamilySelection();
+  const restartApp = useRestartApp();
   const [key, setKey] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   const close = () => {
+    if (loading) return;
     setKey('');
     setError(null);
-    setResult(null);
     onClose();
   };
 
   const reset = async () => {
     setLoading(true);
     setError(null);
-    setResult(null);
     try {
-      const { updated } = await resetDemoRoles(key.trim());
-      // El usuario que está en uso puede haber cambiado de rol: se actualiza al instante
-      if (selectedUserId != null) {
-        const user = await getUser(selectedUserId).catch(() => null);
-        if (user) setSelectedUserRole(user.role);
-      }
-      setKey('');
-      setResult(updated === 0 ? 'Todo estaba ya en su estado inicial.' : `Roles restablecidos (${updated} ${updated === 1 ? 'cambio' : 'cambios'}).`);
+      await resetDemoDatabase(key.trim());
+      await clearLocalDemoData();
+      setDone(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo restablecer.');
+      setError(e instanceof Error ? e.message : 'No se pudo reiniciar.');
     } finally {
       setLoading(false);
     }
   };
 
+  const confirmReset = () => {
+    Alert.alert(
+      'Reiniciar la demostración',
+      'Se borrarán todos los datos y cambios y se volverá a los datos iniciales.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Reiniciar', style: 'destructive', onPress: reset },
+      ],
+    );
+  };
+
+  const disabled = loading || !key.trim();
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    // Una vez reiniciada, la única salida es volver al inicio: lo que hay en pantalla ya no existe
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={done ? restartApp : close}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 }}>
         <View className="rounded-3xl bg-nanny-bg p-6">
           <Text className="text-center font-figtree-semibold text-subtitle text-nanny-text">Modo desarrollador</Text>
-          <Text className="mt-2 text-center font-figtree text-body text-nanny-muted">
-            Restablece los usuarios de demostración a su rol inicial (USER, PRO o ADMIN).
-          </Text>
-          <TextInput
-            value={key}
-            onChangeText={setKey}
-            placeholder="Código de desarrollador"
-            placeholderTextColor={COLORS.subtle}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            className="mt-4 rounded-2xl bg-white px-4 py-3 font-figtree text-body text-nanny-text"
-          />
-          {error && <Text className="mt-3 text-center font-figtree text-body text-nanny-red">{error}</Text>}
-          {result && <Text className="mt-3 text-center font-figtree-semibold text-body text-nanny-green">{result}</Text>}
-          <Pressable
-            onPress={reset}
-            disabled={loading || !key.trim()}
-            style={{ opacity: loading || !key.trim() ? 0.5 : 1 }}
-            className="mt-4 items-center rounded-2xl bg-nanny-blue py-3 active:opacity-80"
-            accessibilityRole="button"
-            accessibilityLabel="Restablecer roles de demostración"
-          >
-            {loading ? <ActivityIndicator color="white" /> : <Text className="font-figtree-semibold text-body text-white">Restablecer roles</Text>}
-          </Pressable>
-          <Pressable onPress={close} className="mt-2 items-center rounded-2xl bg-nanny-card py-3" accessibilityRole="button">
-            <Text className="font-figtree-semibold text-body text-nanny-text">Cerrar</Text>
-          </Pressable>
+          {done ? (
+            <>
+              <Text className="mt-3 text-center font-figtree-semibold text-body text-nanny-green">
+                Base de datos reiniciada.
+              </Text>
+              <Pressable
+                onPress={restartApp}
+                className="mt-4 items-center rounded-2xl bg-nanny-blue py-3 active:opacity-80"
+                accessibilityRole="button"
+              >
+                <Text className="font-figtree-semibold text-body text-white">Volver al inicio</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text className="mt-2 text-center font-figtree text-body text-nanny-muted">
+                Reinicia la base de datos a los datos iniciales. Se pierden todos los cambios.
+              </Text>
+              <TextInput
+                value={key}
+                onChangeText={setKey}
+                editable={!loading}
+                placeholder="Código de desarrollador"
+                placeholderTextColor={COLORS.subtle}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                className="mt-4 rounded-2xl bg-white px-4 py-3 font-figtree text-body text-nanny-text"
+              />
+              {error && <Text className="mt-3 text-center font-figtree text-body text-nanny-red">{error}</Text>}
+              {loading && (
+                <Text className="mt-3 text-center font-figtree text-body text-nanny-muted">
+                  Reiniciando… puede tardar hasta un minuto. No cierres la app.
+                </Text>
+              )}
+              <Pressable
+                onPress={confirmReset}
+                disabled={disabled}
+                style={{ opacity: disabled ? 0.5 : 1 }}
+                className="mt-4 items-center rounded-2xl bg-nanny-blue py-3 active:opacity-80"
+                accessibilityRole="button"
+                accessibilityLabel="Reiniciar base de datos"
+              >
+                {loading ? <ActivityIndicator color="white" /> : <Text className="font-figtree-semibold text-body text-white">Reiniciar base de datos</Text>}
+              </Pressable>
+              <Pressable onPress={close} disabled={loading} className="mt-2 items-center rounded-2xl bg-nanny-card py-3" accessibilityRole="button">
+                <Text className="font-figtree-semibold text-body text-nanny-text">Cerrar</Text>
+              </Pressable>
+            </>
+          )}
         </View>
       </View>
     </Modal>

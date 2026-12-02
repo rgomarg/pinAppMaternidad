@@ -272,8 +272,7 @@ export default function AdminPanelScreen() {
           <Ionicons name="chevron-back" size={20} color={COLORS.text} />
           <Text className="font-figtree ml-1 text-[16px] text-nanny-text">Foro</Text>
         </TouchableOpacity>
-        <Text className="mt-2 font-figtree-medium text-[34px] leading-[40px] text-nanny-text">Moderación</Text>
-        <Text className="mb-5 mt-1 font-figtree text-[15px] text-nanny-muted">Administración del foro</Text>
+        <Text className="mb-5 mt-2 font-figtree-medium text-[34px] leading-[40px] text-nanny-text">Moderación</Text>
 
         <View className="mb-4 flex-row rounded-full bg-white p-1" style={SHADOWS.field}>
           {(

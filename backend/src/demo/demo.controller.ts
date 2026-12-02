@@ -1,15 +1,16 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { DemoService } from './demo.service';
-import { ResetRolesDto } from './dto/reset-roles.dto';
+import { ResetDatabaseDto } from './dto/reset-database.dto';
 
 @Controller('demo')
 export class DemoController {
   constructor(private readonly demoService: DemoService) {}
 
-  // 404 si no está activado en el servidor, 403 si el código es incorrecto
-  @Post('reset-roles')
+  // Reinicia la base de datos al seed. 404 si no está activado, 403 si el código es
+  // incorrecto, 409 si ya hay un reinicio en marcha.
+  @Post('reset-database')
   @HttpCode(200)
-  resetRoles(@Body() dto: ResetRolesDto) {
-    return this.demoService.resetRoles(dto.key);
+  resetDatabase(@Body() dto: ResetDatabaseDto) {
+    return this.demoService.resetDatabase(dto.key);
   }
 }

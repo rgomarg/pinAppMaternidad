@@ -158,7 +158,6 @@ export default function CalendarioScreen() {
   const [selectedDate, setSelectedDate] = useState(getToday);
   const [visibleMonth, setVisibleMonth] = useState(getToday);
   const [children, setChildren] = useState<Child[]>([]);
-  const [guardianName, setGuardianName] = useState('');
   const [guardianAvatarUrl, setGuardianAvatarUrl] = useState<string | null>(null);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -173,7 +172,6 @@ export default function CalendarioScreen() {
   
     if (!userId) {
       setChildren([]);
-      setGuardianName('');
       setGuardianAvatarUrl(null);
       setSelectedChildId(null);
       setChildrenError(null);
@@ -188,7 +186,6 @@ export default function CalendarioScreen() {
       setLoadingChildren(true);
       setChildrenError(null);
       setChildren([]);
-      setGuardianName('');
       setSelectedChildId(null);
 
       try {
@@ -199,7 +196,6 @@ export default function CalendarioScreen() {
 
         const data: { name?: string; avatarUrl?: string | null; children?: Child[] } = await response.json();
         if (!cancelled) {
-          setGuardianName(data.name ?? '');
           setGuardianAvatarUrl(data.avatarUrl ?? null);
           setChildren(Array.isArray(data.children) ? data.children : []);
         }
@@ -510,7 +506,6 @@ export default function CalendarioScreen() {
       <ScreenBackground />
       <HeroHeader
         title="Calendario"
-        subtitle={guardianName ? `Calendario de salud de ${guardianName}` : userId ? 'Tu calendario de salud' : 'Selecciona un usuario'}
         illustration={
           <Image
             source={require('../../assets/penguin-sitting.png')}
@@ -519,7 +514,6 @@ export default function CalendarioScreen() {
             accessibilityIgnoresInvertColors
           />
         }
-        userName={guardianName}
         avatarUrl={guardianAvatarUrl}
         onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
       />

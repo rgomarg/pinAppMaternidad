@@ -1,6 +1,6 @@
 import { IsNotEmpty, IsString } from 'class-validator';
 
-export class ResetRolesDto {
+export class ResetDatabaseDto {
   @IsString()
   @IsNotEmpty()
   key!: string;

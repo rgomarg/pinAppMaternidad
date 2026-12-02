@@ -98,7 +98,6 @@ export default function ThreadListScreen() {
       <ScreenBackground />
       <HeroHeader
         title="Foro de Familias"
-        subtitle="Explora los temas de conversación más recientes"
         illustration={
           <Image
             source={require('../../../assets/penguin-peek.png')}
@@ -107,7 +106,6 @@ export default function ThreadListScreen() {
             accessibilityIgnoresInvertColors
           />
         }
-        userName={activeUser?.name}
         avatarUrl={activeUser?.avatarUrl}
         onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
         actions={

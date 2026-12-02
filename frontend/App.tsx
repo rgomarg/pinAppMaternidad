@@ -16,6 +16,7 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import MejorarPlanScreen from './src/screens/MejorarPlanScreen';
 import * as Notifications from 'expo-notifications';
 import { FamilySelectionProvider, useFamilySelection } from './src/context/FamilySelectionContext';
+import { AppSessionProvider } from './src/context/AppSessionContext';
 import { COLORS, FONTS } from './src/theme';
 import { useFonts, Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 
@@ -138,6 +139,7 @@ export default function App() {
 
   return (
     // El provider envuelve todo el navegador para que las pantallas del Stack (p. ej. MejorarPlan) accedan al usuario seleccionado
+    <AppSessionProvider>
     <FamilySelectionProvider>
     <NavigationContainer theme={NAV_THEME}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -157,5 +159,6 @@ export default function App() {
       </Stack.Navigator>
     </NavigationContainer>
     </FamilySelectionProvider>
+    </AppSessionProvider>
   );
 }

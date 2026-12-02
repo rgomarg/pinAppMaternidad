@@ -517,7 +517,6 @@ function ChildPickerScreen() {
   const [children, setChildren] = useState<ChildPreview[]>([]);
   const [sharedChildren, setSharedChildren] = useState<SharedChildProfile[]>([]);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadChildren = useCallback(async () => {
@@ -529,14 +528,12 @@ function ChildPickerScreen() {
       if (userId === null) {
         setChildren([]);
         setUserAvatarUrl(null);
-        setUserName(null);
         return;
       }
       const response = await fetch(`${API_URL}/user/${userId}`);
       if (!response.ok) throw new Error();
       const profile = await response.json();
       setUserAvatarUrl(profile.avatarUrl ?? null);
-      setUserName(profile.name ?? null);
       const profiles = Array.isArray(profile.children)
         ? await Promise.all(profile.children.map(async (child: Child) => {
           return fetchChildDashboard(child.id) as Promise<ChildPreview>;
@@ -584,7 +581,6 @@ function ChildPickerScreen() {
     <Shell hero>
       <HeroHeader
         title="Libro de Familia"
-        subtitle="Pulsa para ver su información médica"
         illustration={
           <Image
             source={require('../../assets/penguins-family.png')}
@@ -593,7 +589,6 @@ function ChildPickerScreen() {
             accessibilityIgnoresInvertColors
           />
         }
-        userName={userName}
         avatarUrl={userAvatarUrl}
         onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
         actions={

@@ -688,8 +688,6 @@ export default function HomeScreen() {
               ? `Salud de ${activeChild.name}`
               : 'Selecciona un usuario'
         }
-        subtitle={isAdmin ? 'Panel de administración' : undefined}
-        userName={activeUser?.name}
         avatarUrl={activeUser?.avatarUrl}
         onProfilePress={() => { fetchUsers(); setIsUserModalVisible(true); }}
         illustration={

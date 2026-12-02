@@ -1,17 +1,18 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import { timingSafeEqual } from 'crypto';
-import { PrismaService } from 'prisma/prisma.service';
-import { SEED_ROLES } from './demo-roles';
+import { SeedRunner } from './seed-runner';
 
 // Herramientas para las demostraciones. Solo funcionan si el servidor tiene la variable
 // DEMO_RESET_KEY en backend/.env; sin ella quedan desactivadas (404).
 @Injectable()
 export class DemoService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(DemoService.name);
+  private running = false;
 
-  // Devuelve a cada usuario del seed al rol con el que se creó. No toca a usuarios que no
-  // estén en el seed ni otros datos (bloqueos, hijos...). Devuelve cuántos roles cambiaron.
-  async resetRoles(key: string) {
+  constructor(private readonly seedRunner: SeedRunner) {}
+
+  // ATENCIÓN: borra TODOS los datos de la base de datos y la deja como la crea el seed.
+  async resetDatabase(key: string) {
     const expected = process.env.DEMO_RESET_KEY?.trim();
     if (!expected) {
       throw new NotFoundException('El reinicio de demostración no está activado');
@@ -19,16 +20,21 @@ export class DemoService {
     if (!this.sameKey(key, expected)) {
       throw new ForbiddenException('Código incorrecto');
     }
+    // Dos seeds a la vez se pisarían entre sí
+    if (this.running) {
+      throw new ConflictException('Ya hay un reinicio en marcha');
+    }
 
-    const results = await this.prisma.$transaction(
-      Object.entries(SEED_ROLES).map(([email, role]) =>
-        this.prisma.user.updateMany({
-          where: { email, role: { not: role } },
-          data: { role },
-        }),
-      ),
-    );
-    return { updated: results.reduce((total, result) => total + result.count, 0) };
+    this.running = true;
+    try {
+      await this.seedRunner.run();
+      return { reset: true };
+    } catch (error) {
+      this.logger.error('Falló el seed', error instanceof Error ? error.stack : String(error));
+      throw new InternalServerErrorException('No se pudo reiniciar la base de datos. Revisa la consola del backend y vuelve a intentarlo.');
+    } finally {
+      this.running = false;
+    }
   }
 
   private sameKey(received: string, expected: string) {
