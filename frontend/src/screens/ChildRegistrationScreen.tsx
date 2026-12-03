@@ -213,6 +213,15 @@ export default function ChildRegistrationScreen() {
     const [saving, setSaving] = useState(false);
     const [avatarUrl, setAvatarUrl] = useState<string | null>(editingChild?.avatarUrl ?? null);
     const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+    const [initialEditValues] = useState(() => JSON.stringify({
+        name: editingChild?.name ?? '',
+        surname: editingChild?.surname ?? '',
+        birthDate: editingChild?.birthDate ? new Date(editingChild.birthDate).toISOString().slice(0, 10) : null,
+        sex: editingChild?.sex ?? null,
+        bloodGroup: editingChild?.bloodGroup ?? null,
+        allergies: existingAllergies.map((a) => a.name),
+        avatarUrl: editingChild?.avatarUrl ?? null,
+    }));
 
     const formatDate = (d: Date) =>
         d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -232,6 +241,15 @@ export default function ChildRegistrationScreen() {
     };
 
     const isValid = name.trim().length > 0 && birthDate !== null && sex !== null;
+    const hasChanges = !isEditing || JSON.stringify({
+        name,
+        surname,
+        birthDate: birthDate ? birthDate.toISOString().slice(0, 10) : null,
+        sex,
+        bloodGroup,
+        allergies,
+        avatarUrl,
+    }) !== initialEditValues;
 
     const handleSave = async () => {
         if (saving) return;
@@ -311,9 +329,9 @@ export default function ChildRegistrationScreen() {
                     <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
                 </TouchableOpacity>
                 <Text className="font-figtree-medium text-[22px] text-nanny-text">{isEditing ? "Editar niño/a" : "Añadir niño/a"}</Text>
-                <TouchableOpacity onPress={handleSave} disabled={saving} accessibilityRole="button">
+                <TouchableOpacity onPress={handleSave} disabled={saving || !isValid || !hasChanges} accessibilityRole="button" accessibilityState={{ disabled: saving || !isValid || !hasChanges }}>
                     <Text
-                        className={`font-figtree-medium text-[16px] ${isValid ? "text-nanny-text" : "text-nanny-subtle"}`}
+                        className={`font-figtree-medium text-[16px] ${isValid && hasChanges ? "text-nanny-text" : "text-nanny-subtle"}`}
                     >
                         Guardar
                     </Text>
