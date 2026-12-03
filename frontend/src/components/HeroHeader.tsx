@@ -24,6 +24,7 @@ export default function HeroHeader({
   onProfilePress,
   illustration,
   actions,
+  compact = false,
 }: {
   title: string;
   avatarUrl?: string | null;
@@ -31,6 +32,8 @@ export default function HeroHeader({
   onProfilePress?: () => void;
   illustration?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Cabecera más baja para pantallas con contenido denso debajo */
+  compact?: boolean;
 }) {
   const insets = useSafeAreaInsets();
 
@@ -57,8 +60,8 @@ export default function HeroHeader({
         </View>
       </View>
       <View className="flex-row">
-        <View className="flex-1 pb-5 pl-6 pr-2 pt-2">
-          <Text className="font-figtree-medium text-[34px] leading-[40px] text-nanny-text">{title}</Text>
+        <View className={`flex-1 pl-6 pr-2 ${compact ? 'pb-2 pt-1' : 'pb-5 pt-2'}`}>
+          <Text className={`font-figtree-medium text-nanny-text ${compact ? 'text-[26px] leading-[32px]' : 'text-[34px] leading-[40px]'}`}>{title}</Text>
         </View>
         {illustration && <View className="self-end pr-4 pt-2">{illustration}</View>}
       </View>

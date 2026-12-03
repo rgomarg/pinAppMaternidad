@@ -73,7 +73,11 @@ function MainTabs() {
           tabBarStyle: {
             backgroundColor: COLORS.surface,
             borderTopWidth: 0,
-            height: isTablet ? 44 + Math.round(insets.bottom) : 84,
+            // En Android reserva el inset del sistema y deja la barra algo más compacta.
+            // En iOS conserva la altura original.
+            height: Platform.OS === 'android'
+              ? (isTablet ? 44 : 76) + Math.round(insets.bottom)
+              : (isTablet ? 44 + Math.round(insets.bottom) : 84),
             paddingTop: isTablet ? 4 : 14,
             elevation: 0,
             shadowOpacity: 0,

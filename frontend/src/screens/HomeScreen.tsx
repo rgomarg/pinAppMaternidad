@@ -730,16 +730,9 @@ export default function HomeScreen() {
           }
           avatarUrl={activeUser?.avatarUrl}
           onProfilePress={() => { fetchUsers(); setIsUserModalVisible(true); }}
-          illustration={
-            <Image
-              source={require('../../assets/penguin-wave.png')}
-              style={{ width: 120, height: 120 * (231 / 263) }}
-              resizeMode="contain"
-              accessibilityIgnoresInvertColors
-            />
-          }
+          compact
         />
-        <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
 
         {/* El administrador no tiene hijos: ve el resumen de moderación en su lugar */}
         {isAdmin && activeUserId ? (
