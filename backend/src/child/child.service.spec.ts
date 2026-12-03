@@ -56,6 +56,25 @@ describe('ChildService', () => {
         expect.objectContaining({ name: 'Apiretal', dosage: '2.5 ml', intervalHours: 8 }),
       ]);
     });
+
+    it('crea el hijo sin sexo y separa condiciones crónicas de antecedentes', async () => {
+      prisma.child.create.mockResolvedValue({ id: 2, birthDate: new Date() });
+
+      await service.create({
+        name: 'Mía',
+        birthDate: new Date('2025-01-01'),
+        parentId: 1,
+        diseases: ['Asma'],
+        seriousDiseases: [' Cardiopatía congénita '],
+      });
+
+      const data = prisma.child.create.mock.calls[0][0].data;
+      expect(data.sex).toBeUndefined();
+      expect(data.diseases.create).toEqual([
+        { name: 'Asma' },
+        { name: 'Cardiopatía congénita', description: 'Enfermedad grave / antecedente' },
+      ]);
+    });
   });
 
   describe('update', () => {

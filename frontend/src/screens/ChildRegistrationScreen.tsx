@@ -157,24 +157,53 @@ function DateField({ value, onPress, className = "" }: { value: Date | null; onP
     );
 }
 
-type MedicineDraft = { name: string; dosage: string };
+// Botón ancho "+ Añadir ..." de vacunas y medicamentos
+function WideAddButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+    return (
+        <TouchableOpacity
+            onPress={onPress}
+            disabled={disabled}
+            className="mt-3 flex-row items-center justify-center rounded-full bg-nanny-card py-4"
+            style={[SHADOWS.field, disabled && { opacity: 0.5 }]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
+        >
+            <Ionicons name="add" size={20} color="#1C1C1E" />
+            <Text className="ml-1.5 font-figtree-medium text-[16px] text-nanny-text">{label}</Text>
+        </TouchableOpacity>
+    );
+}
 
-// Igual que TagListInput pero cada elemento lleva nombre y dosis (obligatorias en el backend)
-function MedicineListInput({
-    items,
-    onChange,
-}: {
-    items: MedicineDraft[];
-    onChange: (items: MedicineDraft[]) => void;
-}) {
+function DraftList<T>({ items, label, onChange }: { items: T[]; label: (item: T) => string; onChange: (items: T[]) => void }) {
+    if (items.length === 0) return null;
+    return (
+        <View className="flex-row flex-wrap gap-2 mt-3">
+            {items.map((item, i) => (
+                <TouchableOpacity
+                    key={`${label(item)}-${i}`}
+                    onPress={() => onChange(items.filter((_, idx) => idx !== i))}
+                    className="bg-white/80 rounded-full px-3 py-1"
+                >
+                    <Text className="text-nanny-text text-body">{label(item)} ✕</Text>
+                </TouchableOpacity>
+            ))}
+        </View>
+    );
+}
+
+type VaccineDraft = { name: string; appliedAt: Date | null };
+
+// Nombre y fecha de aplicación en la misma fila; debajo "+ Añadir vacuna"
+function VaccineListInput({ items, onChange }: { items: VaccineDraft[]; onChange: (items: VaccineDraft[]) => void }) {
     const [name, setName] = useState("");
-    const [dosage, setDosage] = useState("");
+    const [appliedAt, setAppliedAt] = useState<Date | null>(null);
+    const picker = useDatePicker(appliedAt, setAppliedAt);
 
     const add = () => {
-        if (!name.trim() || !dosage.trim()) return;
-        onChange([...items, { name: name.trim(), dosage: dosage.trim() }]);
+        if (!name.trim()) return;
+        onChange([...items, { name: name.trim(), appliedAt }]);
         setName("");
-        setDosage("");
+        setAppliedAt(null);
     };
 
     return (
@@ -183,45 +212,81 @@ function MedicineListInput({
                 <TextInput
                     className={`flex-1 ${inputClass}`}
                     style={SHADOWS.field}
-                    placeholder="Medicamento"
+                    placeholder="ej. Triple vírica"
                     placeholderTextColor="#9E9EA3"
                     value={name}
                     onChangeText={setName}
                 />
+                <DateField value={appliedAt} onPress={picker.open} className="w-40" />
+            </View>
+            {picker.iosPicker}
+            <WideAddButton label="Añadir vacuna" onPress={add} disabled={!name.trim()} />
+            <DraftList
+                items={items}
+                onChange={onChange}
+                label={(v) => (v.appliedAt ? `${v.name} · ${formatDate(v.appliedAt)}` : v.name)}
+            />
+        </View>
+    );
+}
+
+type MedicineDraft = { name: string; dosage: string; intervalHours?: number };
+
+// Nombre a todo el ancho; Dosis y Frecuencia (horas) en una fila; debajo "+ Añadir medicamento".
+// La dosis es obligatoria en el backend.
+function MedicineListInput({ items, onChange }: { items: MedicineDraft[]; onChange: (items: MedicineDraft[]) => void }) {
+    const [name, setName] = useState("");
+    const [dosage, setDosage] = useState("");
+    const [frequency, setFrequency] = useState("");
+    const canAdd = !!name.trim() && !!dosage.trim();
+
+    const add = () => {
+        if (!canAdd) return;
+        const hours = parseInt(frequency, 10);
+        onChange([
+            ...items,
+            { name: name.trim(), dosage: dosage.trim(), intervalHours: hours > 0 ? hours : undefined },
+        ]);
+        setName("");
+        setDosage("");
+        setFrequency("");
+    };
+
+    return (
+        <View>
+            <TextInput
+                className={inputClass}
+                style={SHADOWS.field}
+                placeholder="Nombre del medicamento"
+                placeholderTextColor="#9E9EA3"
+                value={name}
+                onChangeText={setName}
+            />
+            <View className="mt-3 flex-row gap-3">
                 <TextInput
-                    className={`w-28 ${inputClass}`}
+                    className={`flex-1 ${inputClass}`}
                     style={SHADOWS.field}
-                    placeholder="Dosis"
+                    placeholder="Dosis (ej. 2.5 ml)"
                     placeholderTextColor="#9E9EA3"
                     value={dosage}
                     onChangeText={setDosage}
-                    onSubmitEditing={add}
                 />
-                <TouchableOpacity
-                    onPress={add}
-                    className="w-14 bg-nanny-card rounded-2xl items-center justify-center"
+                <TextInput
+                    className={`flex-1 ${inputClass}`}
                     style={SHADOWS.field}
-                    accessibilityRole="button"
-                    accessibilityLabel="Añadir"
-                >
-                    <Ionicons name="add" size={24} color="#1C1C1E" />
-                </TouchableOpacity>
+                    placeholder="Cada (horas)"
+                    placeholderTextColor="#9E9EA3"
+                    keyboardType="number-pad"
+                    value={frequency}
+                    onChangeText={(t) => setFrequency(t.replace(/[^0-9]/g, ""))}
+                />
             </View>
-            {items.length > 0 && (
-                <View className="flex-row flex-wrap gap-2 mt-3">
-                    {items.map((item, i) => (
-                        <TouchableOpacity
-                            key={`${item.name}-${i}`}
-                            onPress={() => onChange(items.filter((_, idx) => idx !== i))}
-                            className="bg-white/80 rounded-full px-3 py-1"
-                        >
-                            <Text className="text-nanny-text text-body">
-                                {item.name} · {item.dosage} ✕
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            )}
+            <WideAddButton label="Añadir medicamento" onPress={add} disabled={!canAdd} />
+            <DraftList
+                items={items}
+                onChange={onChange}
+                label={(m) => [m.name, m.dosage, m.intervalHours ? `cada ${m.intervalHours} h` : null].filter(Boolean).join(" · ")}
+            />
         </View>
     );
 }
@@ -246,7 +311,8 @@ export default function ChildRegistrationScreen() {
     const [height, setHeight] = useState("");
     const [allergies, setAllergies] = useState<string[]>(existingAllergies.map((a) => a.name));
     const [conditions, setConditions] = useState<string[]>([]);
-    const [vaccines, setVaccines] = useState<string[]>([]);
+    const [seriousDiseases, setSeriousDiseases] = useState<string[]>([]);
+    const [vaccines, setVaccines] = useState<VaccineDraft[]>([]);
     const [medicines, setMedicines] = useState<MedicineDraft[]>([]);
     const [saving, setSaving] = useState(false);
     const [avatarUrl, setAvatarUrl] = useState<string | null>(editingChild?.avatarUrl ?? null);
@@ -327,7 +393,10 @@ export default function ChildRegistrationScreen() {
                         weight: weight ? parseFloat(weight) : undefined,
                         height: height ? parseFloat(height) : undefined,
                         diseases: conditions.length ? conditions : undefined,
-                        vaccines: vaccines.length ? vaccines.map((v) => ({ name: v })) : undefined,
+                        seriousDiseases: seriousDiseases.length ? seriousDiseases : undefined,
+                        vaccines: vaccines.length
+                            ? vaccines.map((v) => ({ name: v.name, appliedAt: v.appliedAt?.toISOString() }))
+                            : undefined,
                         medicines: medicines.length ? medicines : undefined,
                     }),
                 });
@@ -489,19 +558,22 @@ export default function ChildRegistrationScreen() {
                 {/* Al editar, vacunas, condiciones y medicamentos se gestionan desde el perfil del hijo */}
                 {!isEditing && (
                     <>
-                        <SectionTitle>Vacunas</SectionTitle>
-                        <TagListInput
-                            placeholder="ej. Triple vírica"
-                            items={vaccines}
-                            onChange={setVaccines}
-                        />
-
                         <SectionTitle>Condiciones crónicas</SectionTitle>
                         <TagListInput
                             placeholder="ej. Asma, Diabetes tipo 1"
                             items={conditions}
                             onChange={setConditions}
                         />
+
+                        <SectionTitle>Enfermedades graves / antecedentes</SectionTitle>
+                        <TagListInput
+                            placeholder="ej. Cardiopatía congénita"
+                            items={seriousDiseases}
+                            onChange={setSeriousDiseases}
+                        />
+
+                        <SectionTitle>Vacunas</SectionTitle>
+                        <VaccineListInput items={vaccines} onChange={setVaccines} />
 
                         <SectionTitle>Medicamentos</SectionTitle>
                         <MedicineListInput items={medicines} onChange={setMedicines} />

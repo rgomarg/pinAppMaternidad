@@ -80,6 +80,11 @@ export class CreateChildDto {
     @IsString({ each: true })
     diseases?: string[];
 
+    // Enfermedades graves / antecedentes: se guardan como Disease con una descripción que las distingue
+    @IsOptional()
+    @IsString({ each: true })
+    seriousDiseases?: string[];
+
     @IsOptional()
     @IsArray()
     @ValidateNested({ each: true })
