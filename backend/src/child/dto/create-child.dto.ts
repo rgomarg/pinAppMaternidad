@@ -80,6 +80,11 @@ export class CreateChildDto {
     @IsString({ each: true })
     diseases?: string[];
 
+    // Enfermedades graves / antecedentes: se guardan como Disease con una descripción que las distingue
+    @IsOptional()
+    @IsString({ each: true })
+    seriousDiseases?: string[];
+
     @IsOptional()
     @IsArray()
     @ValidateNested({ each: true })
@@ -92,9 +97,10 @@ export class CreateChildDto {
     @Type(() => ChildMedicineInput)
     medicines?: ChildMedicineInput[];
 
-    @IsNotEmpty()
+    // Opcional: el formulario ya no lo pide; la gráfica de crecimiento lo solicita si falta
+    @IsOptional()
     @IsEnum(Sex)
-    sex!: 'MALE' | 'FEMALE' ;
+    sex?: 'MALE' | 'FEMALE';
 
 
 
