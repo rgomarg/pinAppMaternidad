@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Platform,
   ScrollView,
   Switch,
@@ -25,10 +26,12 @@ import {
 } from '../services/notificationService';
 import ScreenBackground from '../components/ScreenBackground';
 import { COLORS, SHADOWS } from '../theme';
+import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
 
 type Child = {
   id: number;
   name: string;
+  avatarUrl?: string | null;
 };
 
 type EventTypeOption = 'GENERAL' | 'MEDICAL_APPOINTMENT' | 'VACCINE' | 'MEDICINE' | 'CONDITION';
@@ -518,10 +521,8 @@ export default function CrearEventoScreen() {
         {/* Tarjeta de selección de hijo */}
         <View className="mb-6 rounded-[28px] bg-nanny-card p-4" style={SHADOWS.card}>
           <View className="flex-row items-center">
-            <View className="mr-3.5 h-12 w-12 items-center justify-center rounded-full bg-nanny-blue/20">
-              <Text className="text-subtitle font-semibold text-nanny-blue">
-                {selectedChild?.name ? selectedChild.name.charAt(0).toUpperCase() : '?'}
-              </Text>
+            <View className="mr-3.5 h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-nanny-blue/20">
+              {getPenguinAvatar(selectedChild?.avatarUrl) ? <PenguinAvatarArt avatar={getPenguinAvatar(selectedChild?.avatarUrl)!} size={48} /> : selectedChild?.avatarUrl ? <Image source={{ uri: selectedChild.avatarUrl }} className="h-full w-full" resizeMode="cover" /> : <Text className="text-subtitle font-semibold text-nanny-blue">{selectedChild?.name ? selectedChild.name.charAt(0).toUpperCase() : '?'}</Text>}
             </View>
             <View className="flex-1">
               <Text className="text-body font-semibold text-nanny-text">
@@ -538,12 +539,15 @@ export default function CrearEventoScreen() {
                 <TouchableOpacity
                   key={c.id}
                   onPress={() => setSelectedChildId(c.id)}
-                  className={`rounded-full px-3 py-1 border ${
+                  className={`flex-row items-center rounded-full px-3 py-1 border ${
                     selectedChildId === c.id
                       ? 'border-nanny-selected bg-nanny-selected'
                       : 'border-nanny-border bg-nanny-bg'
                   }`}
                 >
+                  <View className="mr-1.5 h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-white">
+                    {getPenguinAvatar(c.avatarUrl) ? <PenguinAvatarArt avatar={getPenguinAvatar(c.avatarUrl)!} size={24} /> : c.avatarUrl ? <Image source={{ uri: c.avatarUrl }} className="h-full w-full" resizeMode="cover" /> : <Text className="text-[11px] font-semibold">{c.name.charAt(0).toUpperCase()}</Text>}
+                  </View>
                   <Text
                     className={`text-caption font-semibold ${
                       selectedChildId === c.id ? 'text-nanny-text' : 'text-nanny-muted'
