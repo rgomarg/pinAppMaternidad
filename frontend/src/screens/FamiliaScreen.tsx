@@ -4,7 +4,6 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   type ScrollViewInstance,
@@ -48,6 +47,7 @@ import HealthHistory, { HealthHistoryLocked } from '../components/HealthHistory'
 import { COLORS, SHADOWS } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
+import { ScaledModal } from '../components/TabletViewport';
 import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
 import { CollapseResetContext, PAGE, ShowMoreButton, useVisibleCount } from '../components/ShowMore';
 
@@ -941,7 +941,7 @@ function ScanQrScreen() {
 
   return (
     <Shell>
-      <Modal
+      <ScaledModal
         visible={cameraModalVisible}
         animationType="slide"
         onRequestClose={() => setCameraModalVisible(false)}
@@ -977,7 +977,7 @@ function ScanQrScreen() {
             </View>
           </View>
         </View>
-      </Modal>
+      </ScaledModal>
 
       <View className="flex-row items-center justify-between px-6 pb-3 pt-5">
         <TouchableOpacity

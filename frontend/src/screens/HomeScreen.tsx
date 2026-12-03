@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView, Modal, FlatList, ActivityIndicator, TextInput, KeyboardAvoidingView, type ScrollViewInstance, Linking, useWindowDimensions } from 'react-native';
+import { View, Text, Image, TouchableOpacity, ScrollView, FlatList, ActivityIndicator, TextInput, KeyboardAvoidingView, type ScrollViewInstance, Linking, useWindowDimensions } from 'react-native';
+import { ScaledModal, useViewport } from '../components/TabletViewport';
 import { Ionicons } from '@expo/vector-icons'; 
 import { API_URL } from '../api/config';
 import { setNotificationPreferences } from '../services/notificationService';
@@ -260,7 +261,8 @@ function NoticeCard({ icon, title, message, children }: {
 }
 
 export default function HomeScreen() {
-  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { width: viewportWidth } = useViewport();
+  const { fontScale } = useWindowDimensions();
   const { setSelectedUserId, setSelectedUserRole, selectedUserRole, isAdmin } = useFamilySelection();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
   const [activeUserId, setActiveUserId] = useState<number | null>(null);
@@ -591,7 +593,7 @@ export default function HomeScreen() {
     ? null
     : isUnstable ? 'inestable' : 'estable';
   // Mantiene 34px en móviles donde "Crecimiento" cabe en una línea y reduce solo en pantallas estrechas o con escala de fuente grande
-  const availableGrowthTitleWidth = Math.max(120, windowWidth - 196);
+  const availableGrowthTitleWidth = Math.max(120, viewportWidth - 196);
   const growthFontSize = Math.max(20, Math.min(34, Math.floor(availableGrowthTitleWidth / (5.65 * fontScale))));
   const growthLineHeight = Math.round(growthFontSize * 1.18);
   const growthMessage = !hasEnoughMeasurements
@@ -1193,7 +1195,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* Modal para elegir usuario */}
-      <Modal visible={isUserModalVisible} animationType="slide" transparent={true}>
+      <ScaledModal visible={isUserModalVisible} animationType="slide" transparent={true}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="bg-white rounded-t-3xl p-6 min-h-[300px]">
             <View className="flex-row justify-between items-center mb-4">
@@ -1255,7 +1257,7 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
-      </Modal>
+      </ScaledModal>
       <ActualizarAlturaModal       
         visible={modalAlturaVisible}
         childId={activeChildId}
