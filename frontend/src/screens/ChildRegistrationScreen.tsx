@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { API_URL } from "../api/config";
-import { allergyRecords, type Allergy } from "../utils/allergies";
 import ScreenBackground from '../components/ScreenBackground';
 import { COLORS, SHADOWS } from '../theme';
 import { getPenguinAvatar, PenguinAvatarArt, PenguinAvatarPicker } from '../components/PenguinAvatar';
@@ -28,6 +27,7 @@ type EditableChild = {
     bloodGroup?: string | null;
     allergies?: string | null;
     avatarUrl?: string | null;
+    isShared?: boolean;
 };
 
 type RegistroHijoParams = {
@@ -298,8 +298,6 @@ export default function ChildRegistrationScreen() {
     const userId = route.params?.userId;
     const editingChild = route.params?.child;
     const isEditing = !!editingChild;
-    // Alergias ya guardadas (con su gravedad) para no perderla al editar
-    const existingAllergies: Allergy[] = allergyRecords(editingChild?.allergies);
 
     const [name, setName] = useState(editingChild?.name ?? "");
     const [surname, setSurname] = useState(editingChild?.surname ?? "");
@@ -309,12 +307,14 @@ export default function ChildRegistrationScreen() {
     const [bloodGroup, setBloodGroup] = useState<string | null>(editingChild?.bloodGroup ?? null);
     const [weight, setWeight] = useState("");
     const [height, setHeight] = useState("");
-    const [allergies, setAllergies] = useState<string[]>(existingAllergies.map((a) => a.name));
+    // Al editar, las alergias se gestionan desde la ficha del menor: aquí solo al crearlo
+    const [allergies, setAllergies] = useState<string[]>([]);
     const [conditions, setConditions] = useState<string[]>([]);
     const [seriousDiseases, setSeriousDiseases] = useState<string[]>([]);
     const [vaccines, setVaccines] = useState<VaccineDraft[]>([]);
     const [medicines, setMedicines] = useState<MedicineDraft[]>([]);
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [avatarUrl, setAvatarUrl] = useState<string | null>(editingChild?.avatarUrl ?? null);
     const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
     const [initialEditValues] = useState(() => JSON.stringify({
@@ -322,7 +322,6 @@ export default function ChildRegistrationScreen() {
         surname: editingChild?.surname ?? '',
         birthDate: editingChild?.birthDate ? new Date(editingChild.birthDate).toISOString().slice(0, 10) : null,
         bloodGroup: editingChild?.bloodGroup ?? null,
-        allergies: existingAllergies.map((a) => a.name),
         avatarUrl: editingChild?.avatarUrl ?? null,
     }));
 
@@ -335,7 +334,6 @@ export default function ChildRegistrationScreen() {
         surname,
         birthDate: birthDate ? birthDate.toISOString().slice(0, 10) : null,
         bloodGroup,
-        allergies,
         avatarUrl,
     }) !== initialEditValues;
 
@@ -369,19 +367,8 @@ export default function ChildRegistrationScreen() {
                 ? await fetch(`${API_URL}/child/${editingChild!.id}`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        ...basicData,
-                        // Se conserva la gravedad y las notas de las alergias que no se han tocado
-                        allergies: JSON.stringify(
-                            allergies.map(
-                                (allergyName) =>
-                                    existingAllergies.find((a) => a.name === allergyName) ?? {
-                                        name: allergyName,
-                                        severity: "moderada",
-                                    },
-                            ),
-                        ),
-                    }),
+                    // Las alergias no se tocan aquí: se mantienen las de la ficha
+                    body: JSON.stringify(basicData),
                 })
                 : await fetch(`${API_URL}/child`, {
                     method: "POST",
@@ -410,6 +397,49 @@ export default function ChildRegistrationScreen() {
         }
     };
 
+    // Solo el propietario puede borrar: los menores compartidos por QR llegan con id negativo / isShared
+    const canDelete = isEditing && editingChild!.id > 0 && !editingChild!.isShared;
+
+    const handleDelete = () => {
+        if (!canDelete || deleting) return;
+        Alert.alert(
+            "Eliminar menor",
+            `Se eliminará a ${editingChild!.name} y todos sus datos (vacunas, medicamentos, condiciones y mediciones). Esta acción no se puede deshacer.`,
+            [
+                { text: "Cancelar", style: "cancel" },
+                {
+                    text: "Eliminar",
+                    style: "destructive",
+                    onPress: async () => {
+                        setDeleting(true);
+                        try {
+                            const response = await fetch(`${API_URL}/child/${editingChild!.id}`, { method: "DELETE" });
+                            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                            // Vuelve al Libro de familia (la ficha del menor ya no existe)
+                            navigation.navigate("MainTabs", { screen: "Familia", params: { screen: "ChildPicker" } });
+                        } catch (error) {
+                            console.error("Error eliminando hijo:", error);
+                            Alert.alert("Error", "No se pudo eliminar al menor.");
+                        } finally {
+                            setDeleting(false);
+                        }
+                    },
+                },
+            ],
+        );
+    };
+
+    const avatarImage = getPenguinAvatar(avatarUrl) ? (
+        <PenguinAvatarArt avatar={getPenguinAvatar(avatarUrl)!} size={isEditing ? 72 : 104} />
+    ) : (
+        <View
+            className="items-center justify-center rounded-full bg-nanny-placeholder"
+            style={{ width: isEditing ? 72 : 104, height: isEditing ? 72 : 104 }}
+        >
+            <Ionicons name="happy-outline" size={isEditing ? 32 : 44} color="#ffffff" />
+        </View>
+    );
+
     return (
         <View className="flex-1" style={{ paddingTop: insets.top, backgroundColor: COLORS.background }}>
             <ScreenBackground />
@@ -418,7 +448,7 @@ export default function ChildRegistrationScreen() {
                 <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button">
                     <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
                 </TouchableOpacity>
-                <Text className="font-figtree-medium text-[22px] text-nanny-text">{isEditing ? "Editar niño/a" : "Añadir niño/a"}</Text>
+                <Text className="font-figtree-medium text-[22px] text-nanny-text">{isEditing ? "Editar menor" : "Añadir niño/a"}</Text>
                 <TouchableOpacity onPress={handleSave} disabled={saving || !isValid || !hasChanges} accessibilityRole="button" accessibilityState={{ disabled: saving || !isValid || !hasChanges }}>
                     <Text
                         className={`font-figtree-medium text-[16px] ${isValid && hasChanges ? "text-nanny-text" : "text-nanny-subtle"}`}
@@ -435,30 +465,50 @@ export default function ChildRegistrationScreen() {
                 }}
                 keyboardShouldPersistTaps="handled"
             >
-                {/* Avatar: se toca para elegir uno de los pingüinos */}
-                <View className="mt-6 items-center">
-                    <TouchableOpacity
-                        onPress={() => setAvatarPickerOpen(true)}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityLabel="Cambiar imagen"
-                    >
-                        {getPenguinAvatar(avatarUrl) ? (
-                            <PenguinAvatarArt avatar={getPenguinAvatar(avatarUrl)!} size={104} />
-                        ) : (
-                            <View className="h-[104px] w-[104px] items-center justify-center rounded-full bg-nanny-placeholder">
-                                <Ionicons name="happy-outline" size={44} color="#ffffff" />
-                            </View>
-                        )}
-                        <View
-                            className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full bg-white"
-                            style={SHADOWS.field}
+                {isEditing ? (
+                    // Tarjeta con la foto del menor (se toca para cambiarla)
+                    <View className="mt-6 flex-row items-center rounded-[28px] bg-nanny-card p-4" style={SHADOWS.card}>
+                        <TouchableOpacity
+                            onPress={() => setAvatarPickerOpen(true)}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Cambiar imagen"
                         >
-                            <Ionicons name="pencil" size={15} color="#1C1C1E" />
+                            {avatarImage}
+                            <View
+                                className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full bg-white"
+                                style={SHADOWS.field}
+                            >
+                                <Ionicons name="pencil" size={13} color="#1C1C1E" />
+                            </View>
+                        </TouchableOpacity>
+                        <View className="ml-4 flex-1">
+                            <Text className="font-figtree-medium text-[17px] text-nanny-text">Información personal</Text>
+                            <Text className="mt-1 font-figtree text-[14px] text-nanny-muted">
+                                Actualiza los datos básicos del menor.
+                            </Text>
                         </View>
-                    </TouchableOpacity>
-                    <Text className="mt-2 font-figtree text-[14px] text-nanny-muted">Cambiar imagen</Text>
-                </View>
+                    </View>
+                ) : (
+                    // Avatar: se toca para elegir uno de los pingüinos
+                    <View className="mt-6 items-center">
+                        <TouchableOpacity
+                            onPress={() => setAvatarPickerOpen(true)}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel="Cambiar imagen"
+                        >
+                            {avatarImage}
+                            <View
+                                className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full bg-white"
+                                style={SHADOWS.field}
+                            >
+                                <Ionicons name="pencil" size={15} color="#1C1C1E" />
+                            </View>
+                        </TouchableOpacity>
+                        <Text className="mt-2 font-figtree text-[14px] text-nanny-muted">Cambiar imagen</Text>
+                    </View>
+                )}
                 <PenguinAvatarPicker
                     visible={avatarPickerOpen}
                     selected={avatarUrl}
@@ -548,16 +598,12 @@ export default function ChildRegistrationScreen() {
                     </>
                 )}
 
-                <SectionTitle>Alergias</SectionTitle>
-                <TagListInput
-                    placeholder="ej. Penicilina"
-                    items={allergies}
-                    onChange={setAllergies}
-                />
-
-                {/* Al editar, vacunas, condiciones y medicamentos se gestionan desde el perfil del hijo */}
+                {/* Al editar, alergias, condiciones, vacunas y medicamentos se gestionan desde la ficha del menor */}
                 {!isEditing && (
                     <>
+                        <SectionTitle>Alergias</SectionTitle>
+                        <TagListInput placeholder="ej. Penicilina" items={allergies} onChange={setAllergies} />
+
                         <SectionTitle>Condiciones crónicas</SectionTitle>
                         <TagListInput
                             placeholder="ej. Asma, Diabetes tipo 1"
@@ -577,6 +623,27 @@ export default function ChildRegistrationScreen() {
 
                         <SectionTitle>Medicamentos</SectionTitle>
                         <MedicineListInput items={medicines} onChange={setMedicines} />
+                    </>
+                )}
+
+                {canDelete && (
+                    <>
+                        <SectionTitle>Zona sensible</SectionTitle>
+                        <Text className="font-figtree text-[14px] text-nanny-muted">
+                            Al eliminar al menor se borran su ficha y todos sus datos de salud. Esta acción no se puede deshacer.
+                        </Text>
+                        <TouchableOpacity
+                            onPress={handleDelete}
+                            disabled={deleting}
+                            className="mt-4 flex-row items-center justify-center rounded-full py-4"
+                            style={[SHADOWS.field, { backgroundColor: COLORS.surface, opacity: deleting ? 0.5 : 1 }]}
+                            accessibilityRole="button"
+                        >
+                            <Ionicons name="trash-outline" size={18} color={COLORS.danger} />
+                            <Text className="ml-2 font-figtree-medium text-[16px]" style={{ color: COLORS.danger }}>
+                                Eliminar menor
+                            </Text>
+                        </TouchableOpacity>
                     </>
                 )}
             </ScrollView>
