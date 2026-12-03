@@ -315,7 +315,7 @@ export default function ChildRegistrationScreen() {
                     <Text
                         className={`font-figtree-medium text-[16px] ${isValid ? "text-nanny-text" : "text-nanny-subtle"}`}
                     >
-                        {isEditing ? "Guardar cambios" : "Guardar"}
+                        Guardar
                     </Text>
                 </TouchableOpacity>
             </View>

@@ -50,8 +50,8 @@ export default function GrowthChart({ data, loading, error, onSelectSex, onAddMe
 
   return (
     <View className="bg-nanny-card p-4 rounded-3xl min-h-[250px] flex-col mb-6" style={SHADOWS.card}>
-      <View className="flex-row justify-between items-center mb-3">
-        <Text className="font-semibold text-subtitle text-nanny-text">Curva de crecimiento</Text>
+      <View className="flex-row justify-between items-center mb-3 gap-2">
+        <Text className="flex-1 font-semibold text-subtitle text-nanny-text">Curva de crecimiento</Text>
         <View className="flex-row bg-white rounded-full overflow-hidden">
           {(['weight', 'height'] as Metric[]).map((m) => (
             <TouchableOpacity

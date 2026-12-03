@@ -4,14 +4,14 @@ import {
   Text, 
   TouchableOpacity, 
   TextInput, 
-  Modal, 
-  KeyboardAvoidingView, 
+  KeyboardAvoidingView,  
   Platform,
   ScrollView,
   Alert,
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ScaledModal } from './TabletViewport';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { API_URL } from '../api/config';
 import { COLORS, SHADOWS } from '../theme';
@@ -177,7 +177,7 @@ export default function ActualizarAlturaModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <ScaledModal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/40">
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -339,6 +339,6 @@ export default function ActualizarAlturaModal({
 
         </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </ScaledModal>
   );
 }

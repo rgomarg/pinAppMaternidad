@@ -24,6 +24,7 @@ import {
 } from '../services/notificationService';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
+import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
 import { COLORS, SHADOWS, TYPOGRAPHY } from '../theme';
 
 
@@ -51,6 +52,7 @@ type RootTabParamList = {
 type Child = {
   id: number;
   name: string;
+  avatarUrl?: string | null;
 };
 
 type CalendarEvent = {
@@ -553,19 +555,13 @@ export default function CalendarioScreen() {
                           : 'border-white bg-white'
                       }`}
                     >
-                      <View
+                      {child.id !== null && <View
                         className={`mr-1.5 h-7 w-7 items-center justify-center overflow-hidden rounded-full ${
                           active ? 'bg-white/70' : 'bg-nanny-border-strong'
                         }`}
                       >
-                        <Text
-                          className={`text-body font-semibold ${
-                            active ? 'text-nanny-text' : 'text-nanny-muted'
-                          }`}
-                        >
-                          {child.name.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
+                        {getPenguinAvatar(child.avatarUrl) ? <PenguinAvatarArt avatar={getPenguinAvatar(child.avatarUrl)!} size={28} /> : child.avatarUrl ? <Image source={{ uri: child.avatarUrl }} className="h-full w-full" resizeMode="cover" /> : <Text className="text-body font-semibold text-nanny-muted">{child.name.charAt(0).toUpperCase()}</Text>}
+                      </View>}
                       <Text
                         className="text-body font-semibold text-nanny-text"
                       >

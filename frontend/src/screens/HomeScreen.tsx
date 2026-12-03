@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView, Modal, FlatList, ActivityIndicator, TextInput, KeyboardAvoidingView, type ScrollViewInstance, Linking } from 'react-native';
+import { View, Text, Image, TouchableOpacity, ScrollView, FlatList, ActivityIndicator, TextInput, KeyboardAvoidingView, type ScrollViewInstance, Linking, useWindowDimensions } from 'react-native';
+import { ScaledModal, useViewport } from '../components/TabletViewport';
 import { Ionicons } from '@expo/vector-icons'; 
 import { API_URL } from '../api/config';
 import { setNotificationPreferences } from '../services/notificationService';
@@ -260,6 +261,8 @@ function NoticeCard({ icon, title, message, children }: {
 }
 
 export default function HomeScreen() {
+  const { width: viewportWidth } = useViewport();
+  const { fontScale } = useWindowDimensions();
   const { setSelectedUserId, setSelectedUserRole, selectedUserRole, isAdmin } = useFamilySelection();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
   const [activeUserId, setActiveUserId] = useState<number | null>(null);
@@ -586,9 +589,13 @@ export default function HomeScreen() {
   const insight = growth.data?.weight?.insight ?? growth.data?.height?.insight ?? null;
   const hasEnoughMeasurements = medicionesPeso.length >= 2 || medicionesAltura.length >= 2;
   const isUnstable = hasUnstableJump(medicionesPeso, 'weight') || hasUnstableJump(medicionesAltura, 'height');
-  const growthTitle = !hasEnoughMeasurements
-    ? 'Crecimiento'
-    : isUnstable ? 'Crecimiento inestable' : 'Crecimiento estable';
+  const growthStatus = !hasEnoughMeasurements
+    ? null
+    : isUnstable ? 'inestable' : 'estable';
+  // Mantiene 34px en móviles donde "Crecimiento" cabe en una línea y reduce solo en pantallas estrechas o con escala de fuente grande
+  const availableGrowthTitleWidth = Math.max(120, viewportWidth - 196);
+  const growthFontSize = Math.max(20, Math.min(34, Math.floor(availableGrowthTitleWidth / (5.65 * fontScale))));
+  const growthLineHeight = Math.round(growthFontSize * 1.18);
   const growthMessage = !hasEnoughMeasurements
     ? 'Añade mediciones para ver su evolución.'
     : isUnstable
@@ -723,16 +730,9 @@ export default function HomeScreen() {
           }
           avatarUrl={activeUser?.avatarUrl}
           onProfilePress={() => { fetchUsers(); setIsUserModalVisible(true); }}
-          illustration={
-            <Image
-              source={require('../../assets/penguin-wave.png')}
-              style={{ width: 120, height: 120 * (231 / 263) }}
-              resizeMode="contain"
-              accessibilityIgnoresInvertColors
-            />
-          }
+          compact
         />
-        <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
 
         {/* El administrador no tiene hijos: ve el resumen de moderación en su lugar */}
         {isAdmin && activeUserId ? (
@@ -779,9 +779,28 @@ export default function HomeScreen() {
                 <View className="mb-8 flex-row items-center justify-between">
                   <View className="flex-1 pr-3">
                     <View className="flex-row items-center">
-                      <Text className="font-figtree-medium text-display text-nanny-text" style={{ flexShrink: 1 }}>
-                        {growthTitle}
-                      </Text>
+                      <View style={{ flexShrink: 1 }}>
+                        <Text
+                          className="font-figtree-medium text-nanny-text"
+                          style={{ fontSize: growthFontSize, lineHeight: growthLineHeight }}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.75}
+                        >
+                          Crecimiento
+                        </Text>
+                        {growthStatus && (
+                          <Text
+                            className="font-figtree-medium text-nanny-text"
+                            style={{ fontSize: growthFontSize, lineHeight: growthLineHeight }}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.75}
+                          >
+                            {growthStatus}
+                          </Text>
+                        )}
+                      </View>
                       <TouchableOpacity
                         onPress={() => setShowGrowthChart((prev) => !prev)}
                         className="ml-3 h-10 w-10 items-center justify-center rounded-full bg-nanny-selected"
@@ -1169,7 +1188,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* Modal para elegir usuario */}
-      <Modal visible={isUserModalVisible} animationType="slide" transparent={true}>
+      <ScaledModal visible={isUserModalVisible} animationType="slide" transparent={true}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="bg-white rounded-t-3xl p-6 min-h-[300px]">
             <View className="flex-row justify-between items-center mb-4">
@@ -1231,7 +1250,7 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
-      </Modal>
+      </ScaledModal>
       <ActualizarAlturaModal       
         visible={modalAlturaVisible}
         childId={activeChildId}

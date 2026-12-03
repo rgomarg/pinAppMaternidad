@@ -1,7 +1,8 @@
 import React from 'react';
-import { Image, ImageSourcePropType, Modal, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ImageSourcePropType, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
+import { ScaledModal } from './TabletViewport';
 
 /**
  * Avatares predefinidos de los hijos (estilo "perfil de Netflix"): seis pingüinos
@@ -51,7 +52,7 @@ export function PenguinAvatarPicker({
   onClose: () => void;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <ScaledModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }}>
         <TouchableOpacity activeOpacity={1} className="rounded-t-[32px] bg-white px-6 pb-10 pt-6">
           <View className="mb-5 flex-row items-center justify-between">
@@ -85,6 +86,6 @@ export function PenguinAvatarPicker({
           </View>
         </TouchableOpacity>
       </TouchableOpacity>
-    </Modal>
+    </ScaledModal>
   );
 }
