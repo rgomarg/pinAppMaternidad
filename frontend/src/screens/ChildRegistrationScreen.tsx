@@ -36,20 +36,13 @@ type RegistroHijoParams = {
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-const SEX_OPTIONS = [
-    { value: "MALE", label: "Masculino", icon: "male" },
-    { value: "FEMALE", label: "Femenino", icon: "female" },
-] as const;
-
-type Sex = (typeof SEX_OPTIONS)[number]["value"];
-
 // Campos del mockup: pastillas blancas sin borde con una sombra muy suave (SHADOWS.field)
 const inputClass =
     "bg-nanny-card rounded-full px-6 py-4 font-figtree text-[16px] text-nanny-text";
 
 function SectionTitle({ children }: { children: string }) {
     return (
-        <Text className="mt-7 mb-3 font-figtree-medium text-[17px] text-nanny-text">
+        <Text className="mt-7 mb-3 font-figtree-medium text-[15px] uppercase tracking-wide text-nanny-text">
             {children}
         </Text>
     );
@@ -114,6 +107,53 @@ function TagListInput({
                 </View>
             )}
         </View>
+    );
+}
+
+const formatDate = (d: Date) =>
+    d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+// Abre el selector de fecha nativo: diálogo en Android, calendario en línea en iOS
+function useDatePicker(value: Date | null, onChange: (date: Date) => void) {
+    const [iosOpen, setIosOpen] = useState(false);
+    const open = () => {
+        if (Platform.OS === "android") {
+            DateTimePickerAndroid.open({
+                value: value ?? new Date(),
+                mode: "date",
+                maximumDate: new Date(),
+                onChange: (_, selected) => selected && onChange(selected),
+            });
+        } else {
+            setIosOpen((v) => !v);
+        }
+    };
+    const iosPicker =
+        Platform.OS === "ios" && iosOpen ? (
+            <DateTimePicker
+                value={value ?? new Date()}
+                mode="date"
+                display="inline"
+                maximumDate={new Date()}
+                onChange={(_, selected) => selected && onChange(selected)}
+            />
+        ) : null;
+    return { open, iosPicker };
+}
+
+// Campo de fecha con el mismo aspecto que los TextInput (sin icono de calendario)
+function DateField({ value, onPress, className = "" }: { value: Date | null; onPress: () => void; className?: string }) {
+    return (
+        <TouchableOpacity
+            onPress={onPress}
+            className={`${inputClass} ${className}`}
+            style={SHADOWS.field}
+            accessibilityRole="button"
+        >
+            <Text className={`font-figtree text-[16px] ${value ? "text-nanny-text" : "text-nanny-subtle"}`}>
+                {value ? formatDate(value) : "dd/mm/aaaa"}
+            </Text>
+        </TouchableOpacity>
     );
 }
 
@@ -201,8 +241,6 @@ export default function ChildRegistrationScreen() {
     const [birthDate, setBirthDate] = useState<Date | null>(
         editingChild ? new Date(editingChild.birthDate) : null,
     );
-    const [showIosPicker, setShowIosPicker] = useState(false);
-    const [sex, setSex] = useState<Sex | null>(editingChild?.sex ?? null);
     const [bloodGroup, setBloodGroup] = useState<string | null>(editingChild?.bloodGroup ?? null);
     const [weight, setWeight] = useState("");
     const [height, setHeight] = useState("");
@@ -217,35 +255,19 @@ export default function ChildRegistrationScreen() {
         name: editingChild?.name ?? '',
         surname: editingChild?.surname ?? '',
         birthDate: editingChild?.birthDate ? new Date(editingChild.birthDate).toISOString().slice(0, 10) : null,
-        sex: editingChild?.sex ?? null,
         bloodGroup: editingChild?.bloodGroup ?? null,
         allergies: existingAllergies.map((a) => a.name),
         avatarUrl: editingChild?.avatarUrl ?? null,
     }));
 
-    const formatDate = (d: Date) =>
-        d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const birthDatePicker = useDatePicker(birthDate, setBirthDate);
 
-    const openDatePicker = () => {
-        const current = birthDate ?? new Date();
-        if (Platform.OS === "android") {
-            DateTimePickerAndroid.open({
-                value: current,
-                mode: "date",
-                maximumDate: new Date(),
-                onChange: (_, selected) => selected && setBirthDate(selected),
-            });
-        } else {
-            setShowIosPicker((v) => !v);
-        }
-    };
-
-    const isValid = name.trim().length > 0 && birthDate !== null && sex !== null;
+    // Obligatorios: nombre y fecha de nacimiento
+    const isValid = name.trim().length > 0 && birthDate !== null;
     const hasChanges = !isEditing || JSON.stringify({
         name,
         surname,
         birthDate: birthDate ? birthDate.toISOString().slice(0, 10) : null,
-        sex,
         bloodGroup,
         allergies,
         avatarUrl,
@@ -272,7 +294,6 @@ export default function ChildRegistrationScreen() {
                 name: name.trim(),
                 surname: surname.trim() || undefined,
                 birthDate: birthDate!.toISOString(),
-                sex,
                 bloodGroup: bloodGroup ?? undefined,
                 // Solo se envía si se ha elegido un avatar (sin elegir se conserva el que hubiera)
                 avatarUrl: getPenguinAvatar(avatarUrl) ? avatarUrl : undefined,
@@ -399,56 +420,8 @@ export default function ChildRegistrationScreen() {
                 />
 
                 <Label>Fecha de nacimiento *</Label>
-                <TouchableOpacity
-                    onPress={openDatePicker}
-                    className={`flex-row items-center justify-between ${inputClass}`}
-                    style={SHADOWS.field}
-                >
-                    <Text className={birthDate ? "text-body text-nanny-text" : "text-body text-nanny-subtle"}>
-                        {birthDate ? formatDate(birthDate) : "dd/mm/aaaa"}
-                    </Text>
-                    <Ionicons name="calendar-outline" size={20} color="#1C1C1E" />
-                </TouchableOpacity>
-                {Platform.OS === "ios" && showIosPicker && (
-                    <DateTimePicker
-                        value={birthDate ?? new Date()}
-                        mode="date"
-                        display="inline"
-                        maximumDate={new Date()}
-                        onChange={(_, selected) => selected && setBirthDate(selected)}
-                    />
-                )}
-
-                <Label>Género *</Label>
-                <View className="flex-row gap-4">
-                    {SEX_OPTIONS.map((option) => {
-                        const selected = sex === option.value;
-                        return (
-                            <TouchableOpacity
-                                key={option.value}
-                                onPress={() => setSex(option.value)}
-                                className={`flex-1 flex-row items-center justify-center gap-3 py-4 rounded-full ${selected
-                                        ? "bg-nanny-selected"
-                                        : "bg-nanny-card"
-                                    }`}
-                                style={SHADOWS.field}
-                                accessibilityRole="radio"
-                                accessibilityState={{ selected }}
-                            >
-                                <Ionicons
-                                    name={option.icon}
-                                    size={18}
-                                    color="#1C1C1E"
-                                />
-                                <Text
-                                    className={`font-figtree text-[16px] text-nanny-text`}
-                                >
-                                    {option.label}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
+                <DateField value={birthDate} onPress={birthDatePicker.open} />
+                {birthDatePicker.iosPicker}
 
                 <Label>Grupo sanguíneo</Label>
                 <View className="flex-row flex-wrap gap-2">

@@ -92,9 +92,10 @@ export class CreateChildDto {
     @Type(() => ChildMedicineInput)
     medicines?: ChildMedicineInput[];
 
-    @IsNotEmpty()
+    // Opcional: el formulario ya no lo pide; la gráfica de crecimiento lo solicita si falta
+    @IsOptional()
     @IsEnum(Sex)
-    sex!: 'MALE' | 'FEMALE' ;
+    sex?: 'MALE' | 'FEMALE';
 
 
 
