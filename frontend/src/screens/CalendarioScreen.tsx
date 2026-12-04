@@ -668,7 +668,12 @@ export default function CalendarioScreen() {
               {userId ? 'No hay eventos para este día.' : 'Selecciona un usuario para consultar sus eventos.'}
             </Text>
           ) : (
-            eventsForSelectedChild.map((event) => {
+            <>
+            <View className="mt-2 flex-row items-center">
+              <Ionicons name="swap-horizontal-outline" size={14} color={COLORS.muted} />
+              <Text className="ml-1.5 text-caption text-nanny-muted">Desliza a la derecha para editar o eliminar</Text>
+            </View>
+            {eventsForSelectedChild.map((event) => {
               const visuals = getEventVisuals(event.type);
               const timeStr = formatEventTime(event.date);
               const isToggling = togglingEventId === event.id;
@@ -680,8 +685,45 @@ export default function CalendarioScreen() {
                   openRow={openRow}
                   onEdit={() => editEntry(event)}
                   onDelete={() => deleteCalendarEntry(event)}
+                  // Botón de campanica a la derecha de la tarjeta
+                  trailing={event.type !== 'CONDITION' && <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => handleToggleNotification(event)}
+                    disabled={isToggling}
+                    style={{
+                      marginLeft: 10,
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: hasNotification ? '#CFE7F9' : '#FFFFFF',
+                      borderWidth: 1.5,
+                      borderColor: hasNotification ? '#46424A' : '#E6E6E3',
+                      shadowColor: '#000',
+                      shadowOffset: { width: 0, height: 1 },
+                      shadowOpacity: 0.08,
+                      shadowRadius: 2,
+                      elevation: 1,
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      hasNotification
+                        ? 'Desactivar notificaciones para este evento'
+                        : 'Activar notificaciones para este evento'
+                    }
+                  >
+                    {isToggling ? (
+                      <ActivityIndicator size="small" color="#46424A" />
+                    ) : (
+                      <Ionicons
+                        name={hasNotification ? 'notifications' : 'notifications-off-outline'}
+                        size={20}
+                        color={hasNotification ? '#46424A' : '#5A5A5E'}
+                      />
+                    )}
+                  </TouchableOpacity>}
                 >
-                <View className="flex-row items-center">
                   {/* Tarjeta del evento (a la izquierda): blanca; el color del tipo va en el título */}
                   <Pressable
                     onPress={() => editEntry(event)}
@@ -719,49 +761,10 @@ export default function CalendarioScreen() {
                       <Text className="mt-1 text-body text-nanny-muted">{event.description}</Text>
                     )}
                   </Pressable>
-
-                  {/* Botón de campanica a la derecha de la tarjeta */}
-                  {event.type !== 'CONDITION' && <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => handleToggleNotification(event)}
-                    disabled={isToggling}
-                    style={{
-                      marginLeft: 10,
-                      width: 44,
-                      height: 44,
-                      borderRadius: 22,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: hasNotification ? '#CFE7F9' : '#FFFFFF',
-                      borderWidth: 1.5,
-                      borderColor: hasNotification ? '#46424A' : '#E6E6E3',
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.08,
-                      shadowRadius: 2,
-                      elevation: 1,
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      hasNotification
-                        ? 'Desactivar notificaciones para este evento'
-                        : 'Activar notificaciones para este evento'
-                    }
-                  >
-                    {isToggling ? (
-                      <ActivityIndicator size="small" color="#46424A" />
-                    ) : (
-                      <Ionicons
-                        name={hasNotification ? 'notifications' : 'notifications-off-outline'}
-                        size={20}
-                        color={hasNotification ? '#46424A' : '#5A5A5E'}
-                      />
-                    )}
-                  </TouchableOpacity>}
-                </View>
                 </SwipeableEntry>
               );
-            })
+            })}
+            </>
           )}
         </View>
         </View>
