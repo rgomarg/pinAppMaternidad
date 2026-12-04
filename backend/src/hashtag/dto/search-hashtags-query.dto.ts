@@ -13,6 +13,6 @@ export class SearchHashtagsQueryDto {
     @Type(() => Number)
     @IsInt()
     @Min(1)
-    @Max(20)
+    @Max(50)
     limit: number = 10;
 }

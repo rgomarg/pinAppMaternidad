@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { forumApi, type Tag, type ThreadSummary } from '../../api/forum';
 import { useFamilySelection } from '../../context/FamilySelectionContext';
 import ForumFilterBar from '../../components/foro/ForumFilterBar';
@@ -13,14 +14,20 @@ import { COLORS, SHADOWS } from '../../theme';
 
 const PAGE_SIZE = 20;
 
+type ListItem = { type: 'filters' } | { type: 'status' } | { type: 'thread'; thread: ThreadSummary };
+
 export default function ThreadListScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const route = useRoute<any>();
   const { selectedUserId, isAdmin } = useFamilySelection();
   const [tags, setTags] = useState<Tag[]>([]);
   const [tagId, setTagId] = useState<number | null>(null);
   // Hashtag elegido en el buscador o pulsado dentro de un hilo (normalizado, sin #)
   const [hashtag, setHashtag] = useState<string | null>(null);
+  // Alto de la cabecera, para saber cuándo los filtros se quedan fijos arriba
+  const [heroHeight, setHeroHeight] = useState(0);
+  const [filtersStuck, setFiltersStuck] = useState(false);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -105,6 +112,40 @@ export default function ThreadListScreen() {
     setHashtag(name);
   };
 
+  // Primero los filtros (fijos al hacer scroll); después los hilos o, si no hay, el estado de carga/vacío
+  const listItems: ListItem[] = [
+    { type: 'filters' },
+    ...(loading || threads.length === 0
+      ? [{ type: 'status' } as const]
+      : threads.map((thread) => ({ type: 'thread' as const, thread }))),
+  ];
+
+  const renderStatus = () =>
+    loading ? (
+      <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 36 }} />
+    ) : (
+      <View className="items-center rounded-[26px] bg-nanny-card px-6 py-8" style={SHADOWS.card}>
+        <View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-nanny-soft">
+          <Ionicons name={error ? 'cloud-offline-outline' : 'chatbox-ellipses-outline'} size={22} color={COLORS.primary} />
+        </View>
+        <Text className="text-center font-figtree-semibold text-[16px] text-nanny-text">
+          {error ? 'No se pudo cargar el foro' : 'Todavía no hay conversaciones aquí'}
+        </Text>
+        <Text className="mt-2 text-center font-figtree text-[14px] leading-[21px] text-nanny-muted">
+          {error
+            ? 'Comprueba que el backend esté activo y vuelve a intentarlo.'
+            : 'Sé la primera persona en compartir una duda o experiencia sobre este tema.'}
+        </Text>
+        <TouchableOpacity
+          onPress={error ? () => { setLoading(true); loadFirstPage(); } : openNewThread}
+          className="mt-5 rounded-full bg-nanny-blue px-6 py-3"
+          accessibilityRole="button"
+        >
+          <Text className="font-figtree text-[16px] text-white">{error ? 'Reintentar' : 'Iniciar conversación'}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+
   const openNewThread = () => {
     if (!selectedUserId) {
       Alert.alert('Selecciona un usuario', 'Elige un usuario en la pestaña Inicio para poder publicar en el foro.');
@@ -117,9 +158,13 @@ export default function ThreadListScreen() {
     <View style={{ flex: 1, backgroundColor: COLORS.background }}>
       <ScreenBackground />
       <FlatList
-          // La cabecera y los filtros van dentro de la lista para que se desplacen con el contenido
+          // La cabecera va dentro de la lista para que se desplace con el contenido. Los filtros son
+          // el primer elemento y se quedan fijos arriba (sticky) al bajar por los hilos
           ListHeaderComponent={
-            <View style={{ marginHorizontal: -20, marginBottom: 12 }}>
+            <View
+              style={{ marginHorizontal: -20 }}
+              onLayout={(event) => setHeroHeight(event.nativeEvent.layout.height)}
+            >
               <HeroHeader
                 title="Foro de Familias"
                 illustration={
@@ -145,27 +190,53 @@ export default function ThreadListScreen() {
                   )
                 }
               />
-              <View className="pb-2 pt-5">
-                <ForumFilterBar
-                  tags={tags}
-                  tagId={tagId}
-                  onSelectTag={selectTag}
-                  hashtag={hashtag}
-                  onSelectHashtag={selectHashtag}
-                />
-              </View>
             </View>
           }
+          stickyHeaderIndices={[0]}
+          onScroll={(event) => {
+            const stuck = heroHeight > 0 && event.nativeEvent.contentOffset.y >= heroHeight - insets.top;
+            if (stuck !== filtersStuck) setFiltersStuck(stuck);
+          }}
+          scrollEventThrottle={16}
           // Para poder tocar una sugerencia del buscador con el teclado abierto
           keyboardShouldPersistTaps="handled"
-          data={loading ? [] : threads}
-          keyExtractor={(thread) => String(thread.id)}
-          renderItem={({ item }) => (
-            <ThreadCard
-              thread={item}
-              onPress={() => navigation.navigate('ThreadDetail', { threadId: item.id })}
-            />
-          )}
+          data={listItems}
+          keyExtractor={(item) => (item.type === 'thread' ? String(item.thread.id) : item.type)}
+          renderItem={({ item }) => {
+            if (item.type === 'filters') {
+              return (
+                <View
+                  // El hueco de la barra de estado se solapa con el final de la cabecera (transparente)
+                  // y solo se pinta cuando los filtros están fijos arriba, para que no queden debajo de la hora
+                  style={[
+                    {
+                      marginHorizontal: -20,
+                      marginTop: -insets.top,
+                      paddingTop: insets.top + 20,
+                      paddingBottom: 14,
+                      marginBottom: 6,
+                    },
+                    filtersStuck && { backgroundColor: COLORS.gradientStart, ...SHADOWS.card },
+                  ]}
+                >
+                  <ForumFilterBar
+                    tags={tags}
+                    tagId={tagId}
+                    onSelectTag={selectTag}
+                    hashtag={hashtag}
+                    onSelectHashtag={selectHashtag}
+                  />
+                </View>
+              );
+            }
+            if (item.type === 'status') return renderStatus();
+            return (
+              <ThreadCard
+                thread={item.thread}
+                onPress={() => navigation.navigate('ThreadDetail', { threadId: item.thread.id })}
+              />
+            );
+          }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
@@ -179,30 +250,6 @@ export default function ThreadListScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={COLORS.primary} /> : undefined}
-          ListEmptyComponent={loading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 36 }} />
-          ) : (
-            <View className="items-center rounded-[26px] bg-nanny-card px-6 py-8" style={SHADOWS.card}>
-              <View className="mb-4 h-12 w-12 items-center justify-center rounded-full bg-nanny-soft">
-                <Ionicons name={error ? 'cloud-offline-outline' : 'chatbox-ellipses-outline'} size={22} color={COLORS.primary} />
-              </View>
-              <Text className="text-center font-figtree-semibold text-[16px] text-nanny-text">
-                {error ? 'No se pudo cargar el foro' : 'Todavía no hay conversaciones aquí'}
-              </Text>
-              <Text className="mt-2 text-center font-figtree text-[14px] leading-[21px] text-nanny-muted">
-                {error
-                  ? 'Comprueba que el backend esté activo y vuelve a intentarlo.'
-                  : 'Sé la primera persona en compartir una duda o experiencia sobre este tema.'}
-              </Text>
-              <TouchableOpacity
-                onPress={error ? () => { setLoading(true); loadFirstPage(); } : openNewThread}
-                className="mt-5 rounded-full bg-nanny-blue px-6 py-3"
-                accessibilityRole="button"
-              >
-                <Text className="font-figtree text-[16px] text-white">{error ? 'Reintentar' : 'Iniciar conversación'}</Text>
-              </TouchableOpacity>
-            </View>
-          )}
         />
 
       {/* Botón "+" redondo, abajo a la derecha */}
