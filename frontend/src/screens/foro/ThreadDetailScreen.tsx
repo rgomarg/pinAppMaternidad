@@ -33,6 +33,7 @@ import MessageItem from "../../components/foro/MessageItem";
 import ModeratableAuthor from "../../components/foro/ModeratableAuthor";
 import ReplyComposer from "../../components/foro/ReplyComposer";
 import ReportModal from "../../components/foro/ReportModal";
+import HashtagText from "../../components/foro/HashtagText";
 import {
   ProUpgradeModal,
   SummaryButton,
@@ -50,6 +51,10 @@ export default function ThreadDetailScreen() {
   const route = useRoute<any>();
   const threadId: number = route.params.threadId;
   const { selectedUserId, selectedUserRole, isAdmin } = useFamilySelection();
+
+  // Vuelve al listado del foro filtrando por el hashtag pulsado en el texto del hilo
+  const openHashtag = (hashtag: string) =>
+    navigation.popTo("ThreadList", { hashtag, hashtagAt: Date.now() });
   // Resumen con IA: solo usuarios PRO (el backend lo vuelve a comprobar con ProGuard)
   const summary = useThreadSummary(
     threadId,
@@ -318,14 +323,18 @@ export default function ThreadDetailScreen() {
             <Text className="font-figtree-medium text-[22px] leading-[29px] text-nanny-text">
               {thread.title}
             </Text>
-            <Text className="mt-4 text-justify font-figtree text-[15px] leading-[24px] text-nanny-muted">
+            <HashtagText
+              className="mt-4 text-justify font-figtree text-[15px] leading-[24px] text-nanny-muted"
+              hashtags={thread.hashtags.map((h) => h.name)}
+              onPressHashtag={openHashtag}
+            >
               {thread.content}
-            </Text>
+            </HashtagText>
             {thread.tags.length > 0 && (
               <View className="mt-4 flex-row flex-wrap gap-2">
                 {thread.tags.map((tag) => (
                   <View key={tag.id} className="rounded-full bg-nanny-soft px-2.5 py-0.5">
-                    <Text className="font-figtree text-[12px] text-nanny-primary-dark">#{tag.name}</Text>
+                    <Text className="font-figtree text-[12px] text-nanny-primary-dark">{tag.name}</Text>
                   </View>
                 ))}
               </View>
