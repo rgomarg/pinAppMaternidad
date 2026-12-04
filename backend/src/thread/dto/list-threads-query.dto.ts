@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 // Query params de GET /thread
 export class ListThreadsQueryDto {
@@ -7,6 +7,12 @@ export class ListThreadsQueryDto {
     @Type(() => Number)
     @IsInt()
     tagId?: number;
+
+    // Hashtag elegido en el buscador (con o sin #); se combina con tagId
+    @IsOptional()
+    @IsString()
+    @MaxLength(50)
+    hashtag?: string;
 
     @IsOptional()
     @Type(() => Number)

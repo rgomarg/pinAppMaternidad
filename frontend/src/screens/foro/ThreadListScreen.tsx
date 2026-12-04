@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { forumApi, type Tag, type ThreadSummary } from '../../api/forum';
 import { useFamilySelection } from '../../context/FamilySelectionContext';
-import TagChips from '../../components/foro/TagChips';
+import ForumFilterBar from '../../components/foro/ForumFilterBar';
 import ThreadCard from '../../components/foro/ThreadCard';
 import ScreenBackground from '../../components/ScreenBackground';
 import HeroHeader from '../../components/HeroHeader';
@@ -15,9 +15,12 @@ const PAGE_SIZE = 20;
 
 export default function ThreadListScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { selectedUserId, isAdmin } = useFamilySelection();
   const [tags, setTags] = useState<Tag[]>([]);
   const [tagId, setTagId] = useState<number | null>(null);
+  // Hashtag elegido en el buscador o pulsado dentro de un hilo (normalizado, sin #)
+  const [hashtag, setHashtag] = useState<string | null>(null);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -32,6 +35,17 @@ export default function ThreadListScreen() {
     forumApi.getTags().then(setTags).catch(() => setTags([]));
   }, []);
 
+  // Al pulsar un #hashtag dentro de un hilo se vuelve aquí filtrando solo por ese hashtag.
+  // hashtagAt cambia en cada pulsación para que se aplique aunque sea el mismo hashtag
+  const hashtagFromThread = route.params?.hashtag as string | undefined;
+  const hashtagAt = route.params?.hashtagAt as number | undefined;
+  useEffect(() => {
+    if (!hashtagFromThread || !hashtagAt) return;
+    setLoading(true);
+    setTagId(null);
+    setHashtag(hashtagFromThread);
+  }, [hashtagFromThread, hashtagAt]);
+
   // Nombre y foto del usuario activo para la cabecera
   useEffect(() => {
     if (!selectedUserId) {
@@ -43,11 +57,11 @@ export default function ThreadListScreen() {
       .catch(() => setActiveUser(null));
   }, [selectedUserId]);
 
-  // Carga la primera página (al entrar, al cambiar de tag o al tirar hacia abajo)
+  // Carga la primera página (al entrar, al cambiar de filtro o al tirar hacia abajo)
   const loadFirstPage = useCallback(async () => {
     setError(null);
     try {
-      const result = await forumApi.getThreads({ tagId, page: 1, limit: PAGE_SIZE });
+      const result = await forumApi.getThreads({ tagId, hashtag, page: 1, limit: PAGE_SIZE });
       setThreads(result.items);
       setTotal(result.total);
       setPage(1);
@@ -57,7 +71,7 @@ export default function ThreadListScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [tagId]);
+  }, [tagId, hashtag]);
 
   useFocusEffect(
     useCallback(() => {
@@ -69,7 +83,7 @@ export default function ThreadListScreen() {
     if (loadingMore || threads.length >= total) return;
     setLoadingMore(true);
     try {
-      const result = await forumApi.getThreads({ tagId, page: page + 1, limit: PAGE_SIZE });
+      const result = await forumApi.getThreads({ tagId, hashtag, page: page + 1, limit: PAGE_SIZE });
       setThreads((current) => [...current, ...result.items]);
       setPage(result.page);
       setTotal(result.total);
@@ -83,6 +97,12 @@ export default function ThreadListScreen() {
   const selectTag = (id: number | null) => {
     setLoading(true);
     setTagId((current) => (current === id ? null : id));
+  };
+
+  const selectHashtag = (name: string | null) => {
+    if (name === hashtag) return;
+    setLoading(true);
+    setHashtag(name);
   };
 
   const openNewThread = () => {
@@ -125,16 +145,19 @@ export default function ThreadListScreen() {
                   )
                 }
               />
-              <View className="pb-2 pl-5 pt-5">
-                <TagChips
+              <View className="pb-2 pt-5">
+                <ForumFilterBar
                   tags={tags}
-                  selected={tagId ? [tagId] : []}
-                  onToggle={selectTag}
-                  onClear={() => selectTag(null)}
+                  tagId={tagId}
+                  onSelectTag={selectTag}
+                  hashtag={hashtag}
+                  onSelectHashtag={selectHashtag}
                 />
               </View>
             </View>
           }
+          // Para poder tocar una sugerencia del buscador con el teclado abierto
+          keyboardShouldPersistTaps="handled"
           data={loading ? [] : threads}
           keyExtractor={(thread) => String(thread.id)}
           renderItem={({ item }) => (

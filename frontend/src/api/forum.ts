@@ -22,6 +22,16 @@ export interface Tag {
   name: string;
 }
 
+// Hashtag escrito por un usuario en el texto del hilo (nombre normalizado, sin #)
+export interface Hashtag {
+  id: number;
+  name: string;
+}
+
+export interface HashtagSuggestion extends Hashtag {
+  threadCount: number;
+}
+
 export interface ThreadSummary {
   id: number;
   title: string;
@@ -29,6 +39,7 @@ export interface ThreadSummary {
   createdAt: string;
   owner: Author;
   tags: Tag[];
+  hashtags: Hashtag[];
   messageCount: number;
 }
 
@@ -79,15 +90,20 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json();
 }
 
-function query(params: Record<string, number | null | undefined>) {
-  const entries = Object.entries(params).filter(([, value]) => value != null);
-  return entries.length ? `?${entries.map(([key, value]) => `${key}=${value}`).join('&')}` : '';
+function query(params: Record<string, number | string | null | undefined>) {
+  const entries = Object.entries(params).filter(([, value]) => value != null && value !== '');
+  return entries.length
+    ? `?${entries.map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`).join('&')}`
+    : '';
 }
 
 export const forumApi = {
   getTags: () => request<Tag[]>('/tag'),
 
-  getThreads: (params: { tagId?: number | null; page?: number; limit?: number } = {}) =>
+  // Autocompletado del buscador: hashtags que contienen el texto (vacío = los más usados)
+  searchHashtags: (q: string, limit = 10) => request<HashtagSuggestion[]>(`/hashtag${query({ q, limit })}`),
+
+  getThreads: (params: { tagId?: number | null; hashtag?: string | null; page?: number; limit?: number } = {}) =>
     request<ThreadPage>(`/thread${query(params)}`),
 
   getThread: (id: number, userId?: number | null) => request<ThreadDetail>(`/thread/${id}${query({ userId })}`),

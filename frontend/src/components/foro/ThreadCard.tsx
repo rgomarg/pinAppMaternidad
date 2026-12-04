@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThreadSummary } from '../../api/forum';
 import { timeAgo } from './AuthorAvatar';
+import HashtagText from './HashtagText';
 import { COLORS, SHADOWS } from '../../theme';
 
 type Props = {
@@ -23,9 +24,13 @@ export default function ThreadCard({ thread, onPress }: Props) {
       accessibilityRole="button"
     >
       <Text className="font-figtree-medium text-[20px] leading-[25px] text-nanny-text" numberOfLines={2} ellipsizeMode="tail">{thread.title}</Text>
-      <Text className="mt-3 font-figtree text-[15px] leading-[24px] text-nanny-muted" numberOfLines={2}>
+      <HashtagText
+        className="mt-3 font-figtree text-[15px] leading-[24px] text-nanny-muted"
+        numberOfLines={2}
+        hashtags={thread.hashtags.map((h) => h.name)}
+      >
         {thread.content}
-      </Text>
+      </HashtagText>
 
       <View className="mt-6 flex-row items-center">
         <View className="flex-1 flex-row flex-wrap gap-2">
