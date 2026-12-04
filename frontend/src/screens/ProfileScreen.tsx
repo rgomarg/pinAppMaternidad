@@ -19,11 +19,14 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getUser, updateUser, type ProfileUpdate, type ProfileUser } from '../api/user';
 import { applyNotificationPreferences } from '../services/notificationService';
+import { COLORS, SHADOWS } from '../theme';
+import ScreenBackground from '../components/ScreenBackground';
+import DemoResetModal from '../components/DemoResetModal';
 
-const BLUE = '#6d83a1';
-const MUTED = '#8a7f75';
-const RED = '#cc7a66';
-const BORDER = '#ddd2c4';
+const BLUE = COLORS.primary;
+const MUTED = COLORS.muted;
+const RED = COLORS.red;
+const BORDER = COLORS.border;
 
 // Solo números y símbolos telefónicos (+ ( ) - espacios), con entre 9 y 15 dígitos (máximo del estándar E.164)
 const PHONE_PATTERN = /^[0-9+()\s-]+$/;
@@ -177,6 +180,19 @@ export default function ProfileScreen() {
     }
   };
 
+  // Panel oculto de desarrolladores: 5 toques en el título con menos de 600 ms entre ellos
+  const [devPanelOpen, setDevPanelOpen] = useState(false);
+  const titleTaps = useRef({ count: 0, last: 0 });
+  const onTitlePress = () => {
+    const now = Date.now();
+    titleTaps.current.count = now - titleTaps.current.last < 600 ? titleTaps.current.count + 1 : 1;
+    titleTaps.current.last = now;
+    if (titleTaps.current.count >= 5) {
+      titleTaps.current.count = 0;
+      setDevPanelOpen(true);
+    }
+  };
+
   // Descarta los cambios no guardados y vuelve atrás
   const cancel = () => {
     if (user) setForm(toForm(user));
@@ -187,6 +203,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <View className="flex-1 justify-center bg-nanny-bg">
+        <ScreenBackground />
         <ActivityIndicator color={BLUE} />
       </View>
     );
@@ -194,18 +211,21 @@ export default function ProfileScreen() {
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-nanny-bg" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScreenBackground />
       {/* Cabecera */}
       <View
-        style={{ paddingTop: insets.top + 12 }}
-        className="flex-row items-center justify-between border-b border-[#ded6ca] px-6 pb-4"
+        style={{ paddingTop: insets.top + 20 }}
+        className="flex-row items-center justify-between px-6 pb-3"
       >
-        <Pressable onPress={cancel} className="w-20 flex-row items-center" accessibilityRole="button" accessibilityLabel="Volver sin guardar">
-          <Ionicons name="chevron-back" size={20} color={BLUE} />
-          <Text className="ml-1 text-base text-nanny-blue">Volver</Text>
+        <Pressable onPress={cancel} className="flex-1 items-start" accessibilityRole="button" accessibilityLabel="Volver sin guardar">
+          <Text numberOfLines={1} className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
         </Pressable>
-        <Text className="text-lg font-semibold text-nanny-text">Mi perfil</Text>
-        <Pressable onPress={save} disabled={saving || !form} className="w-20 items-end" accessibilityRole="button">
-          {saving ? <ActivityIndicator size="small" color="#65a882" /> : <Text className="text-base font-semibold text-nanny-green">Guardar</Text>}
+        {/* 5 toques seguidos abren el panel oculto de desarrolladores (reinicio de roles de la demo) */}
+        <Pressable onPress={onTitlePress} accessible={false} className="mx-2">
+          <Text numberOfLines={1} className="font-figtree-medium text-[22px] text-nanny-text">Mi perfil</Text>
+        </Pressable>
+        <Pressable onPress={save} disabled={saving || !form} className="flex-1 items-end" accessibilityRole="button">
+          {saving ? <ActivityIndicator size="small" color={BLUE} /> : <Text numberOfLines={1} className="font-figtree-medium text-[16px] text-nanny-text">Guardar</Text>}
         </Pressable>
       </View>
 
@@ -213,12 +233,12 @@ export default function ProfileScreen() {
         {savedMessage && (
           <View className="mb-4 flex-row items-center rounded-2xl bg-nanny-green/15 px-4 py-3">
             <Ionicons name="checkmark-circle" size={18} color="#65a882" />
-            <Text className="ml-2 text-sm font-semibold text-nanny-green">Perfil actualizado correctamente</Text>
+            <Text className="ml-2 text-body font-semibold text-nanny-green">Perfil actualizado correctamente</Text>
           </View>
         )}
         {errors.form && (
           <View className="mb-4 rounded-2xl bg-nanny-red/15 px-4 py-3">
-            <Text className="text-sm text-nanny-red">{errors.form}</Text>
+            <Text className="text-body text-nanny-red">{errors.form}</Text>
           </View>
         )}
 
@@ -263,12 +283,12 @@ export default function ProfileScreen() {
                   <Pressable
                     key={value}
                     onPress={() => setField('profileRole', value)}
-                    style={{ borderColor: BORDER }}
-                    className={`flex-1 items-center rounded-2xl border py-3 ${selected ? 'bg-nanny-blue' : 'bg-nanny-card'}`}
+                    style={SHADOWS.field}
+                    className={`flex-1 items-center rounded-full py-4 ${selected ? 'bg-nanny-selected' : 'bg-nanny-card'}`}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
                   >
-                    <Text className={`text-base font-semibold ${selected ? 'text-white' : 'text-nanny-blue'}`}>{label}</Text>
+                    <Text className={`font-figtree text-[16px] text-nanny-text`}>{label}</Text>
                   </Pressable>
                 );
               })}
@@ -297,13 +317,13 @@ export default function ProfileScreen() {
                   {index > 0 && <Divider />}
                   <View className="flex-row items-center px-5 py-4">
                     <View className="flex-1 pr-3">
-                      <Text className="text-base font-medium text-nanny-text">{option.title}</Text>
-                      <Text style={{ color: MUTED }} className="mt-0.5 text-xs">{option.subtitle}</Text>
+                      <Text className="text-body font-medium text-nanny-text">{option.title}</Text>
+                      <Text style={{ color: MUTED }} className="mt-0.5 text-caption">{option.subtitle}</Text>
                     </View>
                     <Switch
                       value={form[option.key]}
                       onValueChange={(v) => setField(option.key, v)}
-                      trackColor={{ false: '#ded6c7', true: BLUE }}
+                      trackColor={{ false: '#E6E6E3', true: BLUE }}
                       accessibilityLabel={option.title}
                     />
                   </View>
@@ -315,13 +335,14 @@ export default function ProfileScreen() {
 
         <Pressable
           onPress={cancel}
-          style={{ borderColor: BORDER }}
-          className="mt-8 items-center rounded-2xl border bg-nanny-card py-4"
+          style={SHADOWS.field}
+          className="mt-8 items-center rounded-full bg-nanny-card py-4"
           accessibilityRole="button"
         >
-          <Text style={{ color: MUTED }} className="text-base font-medium">Cancelar cambios</Text>
+          <Text className="font-figtree text-[16px] text-nanny-text">Cancelar cambios</Text>
         </Pressable>
       </ScrollView>
+      <DemoResetModal visible={devPanelOpen} onClose={() => setDevPanelOpen(false)} />
     </KeyboardAvoidingView>
   );
 }
@@ -330,8 +351,8 @@ export default function ProfileScreen() {
 function SectionLabel({ children, spaced = false }: { children: string; spaced?: boolean }) {
   return (
     <Text
-      style={{ color: MUTED, fontSize: 13, fontWeight: '700', letterSpacing: 0.8 }}
-      className={`mb-2 uppercase ${spaced ? 'mt-6' : 'mt-2'}`}
+      style={{ color: COLORS.text }}
+      className={`mb-3 font-figtree-medium text-[17px] ${spaced ? 'mt-7' : 'mt-2'}`}
     >
       {children}
     </Text>
@@ -340,8 +361,10 @@ function SectionLabel({ children, spaced = false }: { children: string; spaced?:
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <View style={{ borderColor: BORDER }} className="overflow-hidden rounded-3xl border bg-nanny-card">
+    <View style={SHADOWS.card} className="rounded-[28px] bg-nanny-card">
+      <View className="overflow-hidden rounded-[28px] bg-nanny-card">
       {children}
+    </View>
     </View>
   );
 }
@@ -357,11 +380,11 @@ function TextField({ label, value, onChangeText, error }: { label: string; value
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        style={{ borderColor: error ? RED : BORDER }}
-        className="rounded-2xl border bg-nanny-card px-4 py-3 text-base text-nanny-text"
+        style={[{ borderColor: error ? RED : 'transparent' }, SHADOWS.field]}
+        className="rounded-full border bg-nanny-card px-6 py-4 font-figtree text-[16px] text-nanny-text"
         accessibilityLabel={label}
       />
-      {error && <Text className="mt-1 text-xs text-nanny-red">{error}</Text>}
+      {error && <Text className="mt-1 text-caption text-nanny-red">{error}</Text>}
     </View>
   );
 }
@@ -387,17 +410,17 @@ function ContactRow({
     <View className="flex-row items-center px-5 py-4">
       <Ionicons name={icon} size={22} color={editable ? BLUE : MUTED} />
       <View className="ml-4 flex-1">
-        <Text style={{ color: MUTED }} className="text-xs">{label}</Text>
+        <Text style={{ color: MUTED }} className="text-caption">{label}</Text>
         <TextInput
           value={value}
           onChangeText={onChangeText}
           editable={editable}
           keyboardType={keyboardType}
           style={{ borderBottomWidth: 1, borderBottomColor: error ? RED : editable ? BLUE : BORDER, paddingVertical: 4 }}
-          className={`text-base ${editable ? 'text-nanny-text' : 'text-nanny-muted'}`}
+          className={`text-body ${editable ? 'text-nanny-text' : 'text-nanny-muted'}`}
           accessibilityLabel={label}
         />
-        {error && <Text className="mt-1 text-xs text-nanny-red">{error}</Text>}
+        {error && <Text className="mt-1 text-caption text-nanny-red">{error}</Text>}
       </View>
     </View>
   );
