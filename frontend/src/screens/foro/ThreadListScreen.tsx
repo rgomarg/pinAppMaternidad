@@ -192,7 +192,8 @@ export default function ThreadListScreen() {
               />
             </View>
           }
-          stickyHeaderIndices={[0]}
+          // Índice 1: el 0 es la cabecera (ListHeaderComponent), el 1 son los filtros
+          stickyHeaderIndices={[1]}
           onScroll={(event) => {
             const stuck = heroHeight > 0 && event.nativeEvent.contentOffset.y >= heroHeight - insets.top;
             if (stuck !== filtersStuck) setFiltersStuck(stuck);
@@ -200,6 +201,8 @@ export default function ThreadListScreen() {
           scrollEventThrottle={16}
           // Para poder tocar una sugerencia del buscador con el teclado abierto
           keyboardShouldPersistTaps="handled"
+          // Al arrastrar la lista se cierra el teclado y el buscador pierde el foco (oculta sus sugerencias)
+          keyboardDismissMode="on-drag"
           data={listItems}
           keyExtractor={(item) => (item.type === 'thread' ? String(item.thread.id) : item.type)}
           renderItem={({ item }) => {

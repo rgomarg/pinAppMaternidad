@@ -9,7 +9,7 @@ jest.mock('@google/genai', () => ({
   },
 }));
 
-import { ThreadSummaryService } from './thread-summary.service';
+import { formatSummaryPoints, ThreadSummaryService } from './thread-summary.service';
 
 describe('ThreadSummaryService', () => {
   let thread: { title: string; content: string; messages: unknown[] };
@@ -56,3 +56,20 @@ describe('ThreadSummaryService', () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('formatSummaryPoints', () => {
+  it('deja como mucho 4 puntos', () => {
+    const raw = ['• uno', '• dos', '• tres', '• cuatro', '• cinco', '• seis'].join('\n');
+    expect(formatSummaryPoints(raw)).toBe('• uno\n• dos\n• tres\n• cuatro');
+  });
+
+  it('unifica viñetas y numeraciones, quita negritas, líneas vacías e introducciones', () => {
+    const raw = 'Aquí tienes el resumen:\r\n\n- **Pregunta** por la tos\n* Miel de tomillo\n1. Ir al pediatra\n';
+    expect(formatSummaryPoints(raw)).toBe('• Pregunta por la tos\n• Miel de tomillo\n• Ir al pediatra');
+  });
+
+  it('si la IA no usa viñetas, convierte cada línea en un punto', () => {
+    expect(formatSummaryPoints('Primera idea\nSegunda idea')).toBe('• Primera idea\n• Segunda idea');
+  });
+});
+

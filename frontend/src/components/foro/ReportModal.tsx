@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { forumApi } from "../../api/forum";
 import { ScaledModal } from "../TabletViewport";
+import ModalBackdrop from "../ModalBackdrop";
 
 type Props = {
     visible: boolean;
@@ -84,6 +85,7 @@ export default function ReportModal({
                     padding: 24,
                 }}
             >
+                <ModalBackdrop onPress={close} disabled={sending} />
                 <View className="rounded-3xl bg-nanny-bg p-5">
                     <View className="mb-4 flex-row items-center">
                         <Ionicons name="flag-outline" size={22} color="#cc7a66" />

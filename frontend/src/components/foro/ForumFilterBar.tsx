@@ -43,6 +43,9 @@ export default function ForumFilterBar({ tags, tagId, onSelectTag, hashtag, onSe
 function HashtagSearch({ hashtag, onSelect }: { hashtag: string | null; onSelect: (name: string | null) => void }) {
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(false);
+  // Las sugerencias solo se ven con el buscador enfocado: al hacer scroll en los hilos pierde
+  // el foco y se ocultan; al volver a tocarlo reaparecen con el mismo texto
+  const [focused, setFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<HashtagSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -125,8 +128,14 @@ function HashtagSearch({ hashtag, onSelect }: { hashtag: string | null; onSelect
         <TextInput
           value={text}
           onChangeText={setText}
-          onFocus={() => setEditing(true)}
-          onBlur={() => !text && setEditing(false)}
+          onFocus={() => {
+            setEditing(true);
+            setFocused(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            if (!text) setEditing(false);
+          }}
           // Se abre ya enfocado si viene de pulsar sobre el hashtag puesto
           autoFocus={editing}
           autoCapitalize="none"
@@ -151,7 +160,7 @@ function HashtagSearch({ hashtag, onSelect }: { hashtag: string | null; onSelect
         )}
       </View>
 
-      {term !== '' && (
+      {focused && term !== '' && (
         <View className="mt-2 overflow-hidden rounded-[20px] bg-white" style={SHADOWS.card}>
           {loading && suggestions.length === 0 ? (
             <ActivityIndicator color={COLORS.primary} style={{ paddingVertical: 16 }} />

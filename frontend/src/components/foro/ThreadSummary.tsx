@@ -10,6 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { useNavigation } from "@react-navigation/native";
 import ProStar from "../ProStar";
+import ModalBackdrop from "../ModalBackdrop";
 import { forumApi } from "../../api/forum";
 
 // Resumen con IA de un hilo del foro (solo usuarios PRO).
@@ -190,7 +191,21 @@ export function SummaryCard({ state }: { state: SummaryState }) {
       ) : error ? (
         <Text className="font-figtree text-body text-nanny-red">{error}</Text>
       ) : (
-        <Text className="font-figtree text-body leading-6 text-nanny-text">{summary}</Text>
+        // Un punto por línea ("• ..."): se pinta como lista para leerlo de un vistazo
+        <View className="gap-2">
+          {(summary ?? "")
+            .split("\n")
+            .map((line) => line.replace(/^•\s*/, "").trim())
+            .filter(Boolean)
+            .map((point, index) => (
+              <View key={index} className="flex-row">
+                <Text style={{ color: BLUE }} className="mr-2 font-figtree-semibold text-body leading-6">
+                  •
+                </Text>
+                <Text className="flex-1 font-figtree text-body leading-6 text-nanny-text">{point}</Text>
+              </View>
+            ))}
+        </View>
       )}
     </View>
   );
@@ -221,6 +236,7 @@ export function ProUpgradeModal({ state }: { state: SummaryState }) {
           padding: 24,
         }}
       >
+        <ModalBackdrop onPress={closeUpgrade} />
         <View className="items-center rounded-3xl bg-nanny-bg p-6">
           <View
             style={{ backgroundColor: PRO_BG }}
