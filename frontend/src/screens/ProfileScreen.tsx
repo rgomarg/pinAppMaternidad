@@ -212,6 +212,7 @@ export default function ProfileScreen() {
   return (
     <KeyboardAvoidingView className="flex-1 bg-nanny-bg" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenBackground />
+      <ScreenBackground />
       {/* Cabecera */}
       <View
         style={{ paddingTop: insets.top + 20 }}

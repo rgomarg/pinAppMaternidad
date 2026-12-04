@@ -25,6 +25,8 @@ import {
 } from '../../api/admin';
 import { useFamilySelection } from '../../context/FamilySelectionContext';
 import { timeAgo } from '../../components/foro/AuthorAvatar';
+import ScreenBackground from '../../components/ScreenBackground';
+import { COLORS, SHADOWS } from '../../theme';
 
 type Tab = 'threads' | 'users' | 'reports';
 
@@ -62,7 +64,7 @@ const STATUS_BADGE: Record<ThreadStatus | UserStatus, { label: string; className
 function StatusBadge({ status }: { status: ThreadStatus | UserStatus }) {
   const badge = STATUS_BADGE[status];
   return (
-    <Text className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className} ${badge.textClassName}`}>
+    <Text className={`rounded-full px-2 py-0.5 text-caption font-figtree-semibold ${badge.className} ${badge.textClassName}`}>
       {badge.label}
     </Text>
   );
@@ -258,21 +260,21 @@ export default function AdminPanelScreen() {
         : 'No hay usuarios con estos filtros.');
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }} className="bg-nanny-bg">
-      <View className="px-6 pb-3 pt-2">
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: COLORS.background }}>
+      <ScreenBackground />
+      <View className="px-6 pb-3 pt-5">
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           className="mb-2 flex-row items-center"
           accessibilityRole="button"
           accessibilityLabel="Volver al foro"
         >
-          <Ionicons name="chevron-back" size={18} color="#6d83a1" />
-          <Text className="ml-1 text-sm text-nanny-blue">Foro</Text>
+          <Ionicons name="chevron-back" size={20} color={COLORS.text} />
+          <Text className="font-figtree ml-1 text-[16px] text-nanny-text">Foro</Text>
         </TouchableOpacity>
-        <Text className="mb-1 text-sm font-medium text-nanny-muted">Administración</Text>
-        <Text className="mb-4 text-3xl font-semibold text-nanny-text">Moderación</Text>
+        <Text className="mb-5 mt-2 font-figtree-medium text-[34px] leading-[40px] text-nanny-text">Moderación</Text>
 
-        <View className="mb-3 flex-row rounded-full bg-nanny-card p-1">
+        <View className="mb-4 flex-row rounded-full bg-white p-1" style={SHADOWS.field}>
           {(
             [
               { value: 'threads', label: 'Hilos' },
@@ -283,19 +285,19 @@ export default function AdminPanelScreen() {
             <TouchableOpacity
               key={option.value}
               onPress={() => changeTab(option.value)}
-              className={`flex-1 items-center rounded-full py-2 ${tab === option.value ? 'bg-white' : ''}`}
+              className={`flex-1 items-center rounded-full py-2.5 ${tab === option.value ? 'bg-nanny-selected' : ''}`}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === option.value }}
             >
-              <Text className={`text-sm font-semibold ${tab === option.value ? 'text-nanny-text' : 'text-nanny-muted'}`}>
+              <Text className={`font-figtree text-[16px] text-nanny-text`}>
                 {option.label}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        <View className="mb-3 flex-row items-center rounded-2xl bg-white px-4">
-          <Ionicons name="search" size={16} color="#808080" />
+        <View className="mb-3 flex-row items-center rounded-full bg-white px-5" style={SHADOWS.field}>
+          <Ionicons name="search" size={16} color="#5A5A5E" />
           <TextInput
             value={search}
             onChangeText={setSearch}
@@ -306,15 +308,15 @@ export default function AdminPanelScreen() {
                   ? 'Buscar en el motivo del reporte'
                   : 'Buscar por nombre o email'
             }
-            placeholderTextColor="#808080"
-            className="ml-2 flex-1 py-3 text-sm text-nanny-text"
+            placeholderTextColor="#5A5A5E"
+            className="font-figtree ml-2 flex-1 py-3 text-body text-nanny-text"
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
           />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} accessibilityLabel="Borrar búsqueda">
-              <Ionicons name="close-circle" size={16} color="#808080" />
+              <Ionicons name="close-circle" size={16} color="#5A5A5E" />
             </TouchableOpacity>
           )}
         </View>
@@ -326,11 +328,11 @@ export default function AdminPanelScreen() {
               <TouchableOpacity
                 key={filter.label}
                 onPress={() => selectFilter(filter.value)}
-                className={`rounded-full px-4 py-2 ${active ? 'bg-nanny-blue' : 'bg-nanny-card'}`}
+                className={`rounded-full px-4 py-2 ${active ? 'bg-nanny-selected' : 'bg-nanny-card'}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Text className={`text-sm font-semibold ${active ? 'text-white' : 'text-nanny-text'}`}>{filter.label}</Text>
+                <Text className={`text-body font-figtree-semibold text-nanny-text`}>{filter.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -338,7 +340,7 @@ export default function AdminPanelScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#6d83a1" style={{ marginTop: 48 }} />
+        <ActivityIndicator size="large" color="#46424A" style={{ marginTop: 48 }} />
       ) : tab === 'threads' ? (
         <FlatList
           data={threads}
@@ -354,7 +356,7 @@ export default function AdminPanelScreen() {
           contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
           refreshControl={refreshControl}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<Text className="mt-12 text-center text-nanny-muted">{emptyText}</Text>}
+          ListEmptyComponent={<Text className="font-figtree mt-12 text-center text-nanny-muted">{emptyText}</Text>}
         />
       ) : tab === 'reports' ? (
         <FlatList
@@ -371,7 +373,7 @@ export default function AdminPanelScreen() {
           contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
           refreshControl={refreshControl}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<Text className="mt-12 text-center text-nanny-muted">{emptyText}</Text>}
+          ListEmptyComponent={<Text className="font-figtree mt-12 text-center text-nanny-muted">{emptyText}</Text>}
         />
       ) : (
         <FlatList
@@ -388,7 +390,7 @@ export default function AdminPanelScreen() {
           contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
           refreshControl={refreshControl}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<Text className="mt-12 text-center text-nanny-muted">{emptyText}</Text>}
+          ListEmptyComponent={<Text className="font-figtree mt-12 text-center text-nanny-muted">{emptyText}</Text>}
         />
       )}
     </View>
@@ -408,7 +410,7 @@ function ActionButton({
   busy: boolean;
   onPress: () => void;
 }) {
-  const color = destructive ? '#cc7a66' : '#6d83a1';
+  const color = destructive ? '#cc7a66' : '#46424A';
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -418,7 +420,7 @@ function ActionButton({
       accessibilityLabel={label}
     >
       {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={16} color={color} />}
-      <Text className={`ml-1 text-sm font-semibold ${destructive ? 'text-nanny-red' : 'text-nanny-blue'}`}>{label}</Text>
+      <Text className={`ml-1 text-body font-figtree-semibold ${destructive ? 'text-nanny-red' : 'text-nanny-blue'}`}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -437,24 +439,24 @@ function ThreadRow({
   const deleted = thread.status === 'DELETED';
   const [showMessages, setShowMessages] = useState(false);
   return (
-    <View className="mb-3 rounded-3xl bg-white p-5">
+    <View className="mb-3 rounded-3xl bg-white p-5" style={SHADOWS.card}>
       <View className="mb-2 flex-row flex-wrap items-center gap-2">
         <StatusBadge status={thread.status} />
         {/* Un hilo eliminado cuyo autor también está bloqueado muestra ambas etiquetas */}
         {deleted && thread.owner.blockedAt && <StatusBadge status="AUTHOR_BLOCKED" />}
-        <Text className="ml-auto text-xs text-nanny-muted">{timeAgo(thread.createdAt)}</Text>
+        <Text className="font-figtree ml-auto text-caption text-nanny-muted">{timeAgo(thread.createdAt)}</Text>
       </View>
 
-      <Text className="mb-1 text-lg font-semibold text-nanny-text">{thread.title}</Text>
-      <Text className="mb-3 text-sm text-nanny-muted">{thread.content}</Text>
+      <Text className="mb-1 text-subtitle font-figtree-semibold text-nanny-text">{thread.title}</Text>
+      <Text className="font-figtree mb-3 text-body text-nanny-muted">{thread.content}</Text>
 
-      <Text className="text-xs text-nanny-muted">
-        Autor: <Text className="font-semibold text-nanny-text">{thread.owner.name}</Text> · {thread.owner.email}
+      <Text className="font-figtree text-caption text-nanny-muted">
+        Autor: <Text className="font-figtree-semibold text-nanny-text">{thread.owner.name}</Text> · {thread.owner.email}
       </Text>
-      <Text className="text-xs text-nanny-muted">
+      <Text className="font-figtree text-caption text-nanny-muted">
         {thread.messageCount} mensajes{thread.tags.length > 0 && ` · ${thread.tags.map((t) => `#${t.name}`).join(' ')}`}
       </Text>
-      {thread.deletedAt && <Text className="text-xs text-nanny-red">Eliminado el {formatDate(thread.deletedAt)}</Text>}
+      {thread.deletedAt && <Text className="font-figtree text-caption text-nanny-red">Eliminado el {formatDate(thread.deletedAt)}</Text>}
 
       <View className="mt-4 flex-row items-center justify-end">
         {thread.messageCount > 0 && (
@@ -464,8 +466,8 @@ function ThreadRow({
             accessibilityRole="button"
             accessibilityLabel={showMessages ? 'Ocultar comentarios' : 'Ver comentarios'}
           >
-            <Ionicons name={showMessages ? 'chevron-up' : 'chatbubbles-outline'} size={16} color="#6d83a1" />
-            <Text className="ml-1 text-sm font-semibold text-nanny-blue">
+            <Ionicons name={showMessages ? 'chevron-up' : 'chatbubbles-outline'} size={16} color="#46424A" />
+            <Text className="ml-1 text-body font-figtree-semibold text-nanny-blue">
               {showMessages ? 'Ocultar comentarios' : 'Comentarios'}
             </Text>
           </TouchableOpacity>
@@ -527,8 +529,8 @@ function ThreadMessages({ threadId, adminId }: { threadId: number; adminId: numb
     );
   };
 
-  if (error) return <Text className="mt-3 text-sm text-nanny-red">{error}</Text>;
-  if (!messages) return <ActivityIndicator size="small" color="#6d83a1" style={{ marginTop: 12 }} />;
+  if (error) return <Text className="font-figtree mt-3 text-body text-nanny-red">{error}</Text>;
+  if (!messages) return <ActivityIndicator size="small" color="#46424A" style={{ marginTop: 12 }} />;
 
   return (
     <View className="mt-3 border-t border-nanny-card pt-3">
@@ -539,14 +541,14 @@ function ThreadMessages({ threadId, adminId }: { threadId: number; adminId: numb
             <View className="mb-1 flex-row flex-wrap items-center gap-2">
               <StatusBadge status={message.status} />
               {deleted && message.author.blockedAt && <StatusBadge status="AUTHOR_BLOCKED" />}
-              <Text className="ml-auto text-xs text-nanny-muted">{timeAgo(message.createdAt)}</Text>
+              <Text className="font-figtree ml-auto text-caption text-nanny-muted">{timeAgo(message.createdAt)}</Text>
             </View>
-            <Text className="mb-1 text-sm text-nanny-text">{message.content}</Text>
-            <Text className="text-xs text-nanny-muted">
-              Autor: <Text className="font-semibold text-nanny-text">{message.author.name}</Text>
+            <Text className="font-figtree mb-1 text-body text-nanny-text">{message.content}</Text>
+            <Text className="font-figtree text-caption text-nanny-muted">
+              Autor: <Text className="font-figtree-semibold text-nanny-text">{message.author.name}</Text>
             </Text>
             {message.deletedAt && (
-              <Text className="text-xs text-nanny-red">Eliminado el {formatDate(message.deletedAt)}</Text>
+              <Text className="font-figtree text-caption text-nanny-red">Eliminado el {formatDate(message.deletedAt)}</Text>
             )}
             <View className="mt-2 flex-row justify-end">
               <ActionButton
@@ -579,22 +581,22 @@ function UserRow({
   // Los administradores no se pueden bloquear (tampoco a sí mismos)
   const canModerate = user.role !== 'ADMIN' && !isSelf;
   return (
-    <View className="mb-3 rounded-3xl bg-white p-5">
+    <View className="mb-3 rounded-3xl bg-white p-5" style={SHADOWS.card}>
       <View className="mb-2 flex-row flex-wrap items-center gap-2">
         <StatusBadge status={user.status} />
         {user.role !== 'USER' && (
-          <Text className="rounded-full bg-nanny-bg px-2 py-0.5 text-xs font-semibold text-nanny-blue">
+          <Text className="rounded-full bg-nanny-bg px-2 py-0.5 text-caption font-figtree-semibold text-nanny-blue">
             {user.role === 'ADMIN' ? 'Admin' : 'Profesional'}
           </Text>
         )}
       </View>
 
-      <Text className="text-lg font-semibold text-nanny-text">{user.name}</Text>
-      <Text className="mb-2 text-sm text-nanny-muted">{user.email}</Text>
-      <Text className="text-xs text-nanny-muted">
+      <Text className="text-subtitle font-figtree-semibold text-nanny-text">{user.name}</Text>
+      <Text className="font-figtree mb-2 text-body text-nanny-muted">{user.email}</Text>
+      <Text className="font-figtree text-caption text-nanny-muted">
         {user.threadCount} hilos · {user.messageCount} mensajes
       </Text>
-      {user.blockedAt && <Text className="text-xs text-nanny-red">Bloqueado el {formatDate(user.blockedAt)}</Text>}
+      {user.blockedAt && <Text className="font-figtree text-caption text-nanny-red">Bloqueado el {formatDate(user.blockedAt)}</Text>}
 
       {canModerate && (
         <View className="mt-4 flex-row justify-end">
@@ -631,36 +633,36 @@ function ReportRow({
   const badge = REPORT_BADGE[report.status];
   const { target } = report;
   return (
-    <View className="mb-3 rounded-3xl bg-white p-5">
+    <View className="mb-3 rounded-3xl bg-white p-5" style={SHADOWS.card}>
       <View className="mb-2 flex-row flex-wrap items-center gap-2">
-        <Text className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className} ${badge.textClassName}`}>
+        <Text className={`rounded-full px-2 py-0.5 text-caption font-figtree-semibold ${badge.className} ${badge.textClassName}`}>
           {badge.label}
         </Text>
-        <Text className="rounded-full bg-nanny-bg px-2 py-0.5 text-xs font-semibold text-nanny-blue">
+        <Text className="rounded-full bg-nanny-bg px-2 py-0.5 text-caption font-figtree-semibold text-nanny-blue">
           {report.targetType === 'THREAD' ? 'Hilo' : 'Mensaje'}
         </Text>
         {target?.isHidden && (
-          <Text className="rounded-full bg-nanny-card px-2 py-0.5 text-xs font-semibold text-nanny-muted">Oculto</Text>
+          <Text className="rounded-full bg-nanny-card px-2 py-0.5 text-caption font-figtree-semibold text-nanny-muted">Oculto</Text>
         )}
-        <Text className="ml-auto text-xs text-nanny-muted">{timeAgo(report.createdAt)}</Text>
+        <Text className="font-figtree ml-auto text-caption text-nanny-muted">{timeAgo(report.createdAt)}</Text>
       </View>
 
-      <Text className="mb-1 text-xs font-semibold uppercase text-nanny-muted">Motivo</Text>
-      <Text className="mb-3 text-sm text-nanny-text">{report.reason}</Text>
+      <Text className="mb-1 text-caption font-figtree-semibold uppercase text-nanny-muted">Motivo</Text>
+      <Text className="font-figtree mb-3 text-body text-nanny-text">{report.reason}</Text>
 
-      <Text className="mb-1 text-xs font-semibold uppercase text-nanny-muted">Contenido reportado</Text>
+      <Text className="mb-1 text-caption font-figtree-semibold uppercase text-nanny-muted">Contenido reportado</Text>
       {target ? (
         <>
-          {target.title && <Text className="text-base font-semibold text-nanny-text">{target.title}</Text>}
-          <Text className="text-sm text-nanny-muted">{target.content}</Text>
-          <Text className="mt-1 text-xs text-nanny-muted">
-            Autor: <Text className="font-semibold text-nanny-text">{target.author.name}</Text>
+          {target.title && <Text className="text-body font-figtree-semibold text-nanny-text">{target.title}</Text>}
+          <Text className="font-figtree text-body text-nanny-muted">{target.content}</Text>
+          <Text className="font-figtree mt-1 text-caption text-nanny-muted">
+            Autor: <Text className="font-figtree-semibold text-nanny-text">{target.author.name}</Text>
           </Text>
         </>
       ) : (
-        <Text className="text-sm text-nanny-muted">El contenido ya no existe.</Text>
+        <Text className="font-figtree text-body text-nanny-muted">El contenido ya no existe.</Text>
       )}
-      <Text className="mt-1 text-xs text-nanny-muted">Reportado por {report.reporter.name}</Text>
+      <Text className="font-figtree mt-1 text-caption text-nanny-muted">Reportado por {report.reporter.name}</Text>
 
       {report.status === 'PENDING' && target && (
         <View className="mt-4 flex-row justify-end gap-2">

@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { forumApi, type Tag } from '../../api/forum';
 import { useFamilySelection } from '../../context/FamilySelectionContext';
 import TagChips from '../../components/foro/TagChips';
+import ScreenBackground from '../../components/ScreenBackground';
+import { extractHashtags, MAX_HASHTAGS_PER_THREAD } from '../../utils/hashtags';
 
 // Mismos límites que CreateThreadDto en el backend
 const MAX_TITLE = 150;
@@ -46,6 +48,8 @@ export default function NewThreadScreen() {
     tags: tagIds.length > 0 ? null : 'Debes seleccionar al menos una etiqueta',
   };
   const isValid = !errors.title && !errors.content && !errors.tags;
+  // Vista previa de los hashtags que se guardarán (los escribe el usuario en el mensaje con #)
+  const hashtags = extractHashtags(content);
 
   const publish = async () => {
     setSubmitted(true);
@@ -72,16 +76,17 @@ export default function NewThreadScreen() {
       style={{ flex: 1, paddingTop: insets.top }}
       className="bg-nanny-bg"
     >
-      <View className="flex-row items-center justify-between px-6 py-3">
+      <ScreenBackground />
+      <View className="flex-row items-center justify-between px-6 pb-3 pt-5">
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button">
-          <Text className="text-base text-nanny-blue">Cancelar</Text>
+          <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
         </TouchableOpacity>
-        <Text className="text-lg font-bold text-nanny-text">Nuevo hilo</Text>
+        <Text className="font-figtree-medium text-[22px] text-nanny-text">Nuevo hilo</Text>
         <TouchableOpacity onPress={publish} disabled={saving} accessibilityRole="button">
           {saving ? (
-            <ActivityIndicator color="#6d83a1" />
+            <ActivityIndicator color="#46424A" />
           ) : (
-            <Text className={`text-base font-semibold ${submitted && !isValid ? 'text-nanny-muted' : 'text-nanny-blue'}`}>
+            <Text className={`font-figtree-medium text-[16px] ${submitted && !isValid ? 'text-nanny-subtle' : 'text-nanny-text'}`}>
               Publicar
             </Text>
           )}
@@ -89,39 +94,55 @@ export default function NewThreadScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
-        <Text className="mb-2 text-sm font-semibold text-nanny-muted">Título *</Text>
+        <Text className="mb-3 font-figtree-medium text-[17px] text-nanny-text">Título *</Text>
         <TextInput
           value={title}
           onChangeText={setTitle}
           maxLength={MAX_TITLE}
           placeholder="¿Sobre qué quieres preguntar?"
-          placeholderTextColor="#a8a29a"
-          className="mb-1 rounded-2xl bg-white px-4 py-3 text-base text-nanny-text"
+          placeholderTextColor="#9E9EA3"
+          className="mb-1 rounded-full bg-white px-6 py-4 font-figtree text-[16px] text-nanny-text shadow-sm"
         />
         <View className="mb-5 flex-row">
           <FieldError message={submitted ? errors.title : null} />
-          <Text className="text-xs text-nanny-muted">
+          <Text className="font-figtree text-caption text-nanny-muted">
             {title.length}/{MAX_TITLE}
           </Text>
         </View>
 
-        <Text className="mb-2 text-sm font-semibold text-nanny-muted">Mensaje *</Text>
+        <Text className="mb-3 font-figtree-medium text-[17px] text-nanny-text">Mensaje *</Text>
         <TextInput
           value={content}
           onChangeText={setContent}
           maxLength={MAX_CONTENT}
-          placeholder="Cuenta tu situación con el detalle que quieras"
-          placeholderTextColor="#a8a29a"
+          placeholder="Cuenta tu situación con el detalle que quieras. Puedes añadir #hashtags"
+          placeholderTextColor="#9E9EA3"
           multiline
           textAlignVertical="top"
           style={{ minHeight: 160 }}
-          className="mb-1 rounded-2xl bg-white px-4 py-3 text-base text-nanny-text"
+          className="mb-1 rounded-[24px] bg-white px-5 py-4 font-figtree text-[16px] text-nanny-text shadow-sm"
         />
-        <View className="mb-5 flex-row">
-          <FieldError message={submitted ? errors.content : null} />
+        <View className="mb-5">
+          <View className="flex-row">
+            <FieldError message={submitted ? errors.content : null} />
+          </View>
+          {hashtags.length > 0 ? (
+            <View className="mt-1 flex-row flex-wrap items-center gap-2">
+              <Text className="font-figtree text-caption text-nanny-muted">Hashtags:</Text>
+              {hashtags.map((name) => (
+                <View key={name} className="rounded-full bg-nanny-soft px-2.5 py-0.5">
+                  <Text className="font-figtree text-[12px] text-nanny-primary-dark">#{name}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text className="font-figtree text-caption text-nanny-subtle">
+              Escribe #palabra en el mensaje para que otras familias encuentren tu hilo (máx. {MAX_HASHTAGS_PER_THREAD}).
+            </Text>
+          )}
         </View>
 
-        <Text className="mb-2 text-sm font-semibold text-nanny-muted">Etiquetas *</Text>
+        <Text className="mb-3 font-figtree-medium text-[17px] text-nanny-text">Etiquetas *</Text>
         <TagChips tags={tags} selected={tagIds} onToggle={toggleTag} />
         <View className="mt-1 flex-row">
           <FieldError message={submitted ? errors.tags : null} />
@@ -132,5 +153,5 @@ export default function NewThreadScreen() {
 }
 
 function FieldError({ message }: { message: string | null }) {
-  return <Text className="flex-1 text-xs text-red-500">{message ?? ''}</Text>;
+  return <Text className="font-figtree flex-1 text-caption text-red-500">{message ?? ''}</Text>;
 }

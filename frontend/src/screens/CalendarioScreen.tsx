@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   Text,
@@ -12,7 +13,6 @@ import {
   View,
 } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_URL } from '../api/config';
 import {
   checkNotificationPermissions,
@@ -22,6 +22,10 @@ import {
   NOTIFICATION_PERMISSION_REQUIRED_TITLE,
   NOTIFICATION_PERMISSION_REQUIRED_MESSAGE,
 } from '../services/notificationService';
+import ScreenBackground from '../components/ScreenBackground';
+import HeroHeader from '../components/HeroHeader';
+import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
+import { COLORS, SHADOWS, TYPOGRAPHY } from '../theme';
 
 
 
@@ -48,6 +52,7 @@ type RootTabParamList = {
 type Child = {
   id: number;
   name: string;
+  avatarUrl?: string | null;
 };
 
 type CalendarEvent = {
@@ -66,7 +71,7 @@ type CalendarEvent = {
 const EVENT_COLORS = {
   MEDICINE: '#4B8862',
   MEDICAL_APPOINTMENT: '#C0705A',
-  GENERAL: '#7C5BB0',
+  GENERAL: '#4A86C5',
   VACCINE: '#C4831D',
   CONDITION: '#B84D8B',
 } as const;
@@ -137,9 +142,9 @@ const getEventVisuals = (type?: string) => {
     default:
       return {
         icon: 'calendar-outline' as const,
-        bg: 'bg-[#F0ECF8]',
-        border: 'border-[#D9D0EC]',
-        color: '#7C5BB0',
+        bg: 'bg-[#EAF3FB]',
+        border: 'border-[#C9DFF3]',
+        color: '#4A86C5',
         badge: 'General',
       };
   }
@@ -155,7 +160,7 @@ export default function CalendarioScreen() {
   const [selectedDate, setSelectedDate] = useState(getToday);
   const [visibleMonth, setVisibleMonth] = useState(getToday);
   const [children, setChildren] = useState<Child[]>([]);
-  const [guardianName, setGuardianName] = useState('');
+  const [guardianAvatarUrl, setGuardianAvatarUrl] = useState<string | null>(null);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loadingChildren, setLoadingChildren] = useState(false);
@@ -169,7 +174,7 @@ export default function CalendarioScreen() {
   
     if (!userId) {
       setChildren([]);
-      setGuardianName('');
+      setGuardianAvatarUrl(null);
       setSelectedChildId(null);
       setChildrenError(null);
       setEvents([]);
@@ -183,7 +188,6 @@ export default function CalendarioScreen() {
       setLoadingChildren(true);
       setChildrenError(null);
       setChildren([]);
-      setGuardianName('');
       setSelectedChildId(null);
 
       try {
@@ -192,9 +196,9 @@ export default function CalendarioScreen() {
           throw new Error(`Error al cargar los hijos (${response.status})`);
         }
 
-        const data: { name?: string; children?: Child[] } = await response.json();
+        const data: { name?: string; avatarUrl?: string | null; children?: Child[] } = await response.json();
         if (!cancelled) {
-          setGuardianName(data.name ?? '');
+          setGuardianAvatarUrl(data.avatarUrl ?? null);
           setChildren(Array.isArray(data.children) ? data.children : []);
         }
       } catch (error) {
@@ -327,7 +331,7 @@ export default function CalendarioScreen() {
           .map((type) => ({ key: type, color: EVENT_COLORS[type] })),
       };
     });
-    marked[selectedDate] = { ...marked[selectedDate], selected: true, selectedColor: '#77a2ff' };
+    marked[selectedDate] = { ...marked[selectedDate], selected: true, selectedColor: COLORS.selected };
     return marked;
   }, [events, selectedChildId, selectedDate, visibleMonth]);
 
@@ -500,28 +504,40 @@ export default function CalendarioScreen() {
 
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#f7f3ec'}}>
-      <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 48 }} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <ScreenBackground />
+      <ScrollView contentContainerStyle={{ paddingBottom: 110 }} style={{ flex: 1 }}>
+        {/* La cabecera va dentro del scroll para que se desplace con el contenido */}
+        <HeroHeader
+          title="Calendario"
+          illustration={
+            <Image
+              source={require('../../assets/penguin-sitting.png')}
+              style={{ width: 100, height: 100 * (183 / 174) }}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          }
+          avatarUrl={guardianAvatarUrl}
+          onProfilePress={() => navigation.navigate('Datos', { openUserPicker: Date.now() })}
+        />
+        <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
 
         <View className="flex-row justify-between items-start mb-6">
           <View>
-            <Text className="text-sm font-medium text-nanny-muted mb-1">Calendario de salud</Text>
-            <Text className="text-xl font-semibold text-nanny-text italic">
-              {guardianName || (userId ? 'Tu calendario' : 'Selecciona un usuario')}
-            </Text>
             {/* Lista de hijos */}
 
             {loadingChildren ? (
             <ActivityIndicator
-              className="mt-7 self-start"
-              color="#7385A3"
+              className="mt-2 self-start"
+              color="#46424A"
             />
           ) : childrenError ? (
-            <Text className="mt-5 text-sm text-[#C0705A]">
+            <Text className="text-body text-[#C0705A]">
               {childrenError}
             </Text>
           ) : children.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-7">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
 
               <View className="flex-row">
                 {[{ id: null, name: 'Todos' }, ...children].map((child) => {
@@ -535,27 +551,19 @@ export default function CalendarioScreen() {
                       onPress={() => setSelectedChildId(child.id)}
                       className={`mr-2 flex-row items-center rounded-full border px-3 py-1 ${
                         active
-                          ? 'border-[#7385A3] bg-[#7385A3]'
-                          : 'border-[#DDD5C6] bg-[#EFEAE0]'
+                          ? 'border-nanny-selected bg-nanny-selected'
+                          : 'border-white bg-white'
                       }`}
                     >
-                      <View
+                      {child.id !== null && <View
                         className={`mr-1.5 h-7 w-7 items-center justify-center overflow-hidden rounded-full ${
-                          active ? 'bg-white/20' : 'bg-[#D8CDBD]'
+                          active ? 'bg-white/70' : 'bg-nanny-border-strong'
                         }`}
                       >
-                        <Text
-                          className={`text-sm font-semibold ${
-                            active ? 'text-white' : 'text-[#5B5149]'
-                          }`}
-                        >
-                          {child.name.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
+                        {getPenguinAvatar(child.avatarUrl) ? <PenguinAvatarArt avatar={getPenguinAvatar(child.avatarUrl)!} size={28} /> : child.avatarUrl ? <Image source={{ uri: child.avatarUrl }} className="h-full w-full" resizeMode="cover" /> : <Text className="text-body font-semibold text-nanny-muted">{child.name.charAt(0).toUpperCase()}</Text>}
+                      </View>}
                       <Text
-                        className={`text-sm font-semibold ${
-                          active ? 'text-white' : 'text-[#2B2B2B]'
-                        }`}
+                        className="text-body font-semibold text-nanny-text"
                       >
                         {child.name}
                       </Text>
@@ -565,67 +573,74 @@ export default function CalendarioScreen() {
               </View>
             </ScrollView>
               ) : userId ? (
-                <Text className="mt-3 text-sm text-[#8A7F75]">Este usuario no tiene hijos registrados.</Text>
+                <Text className="text-body text-nanny-muted">Este usuario no tiene hijos registrados.</Text>
               ) : (
-                <Text className="mt-3 text-sm text-[#8A7F75]">Elige un usuario para cargar sus hijos y eventos.</Text>
+                <Text className="text-body text-nanny-muted">Elige un usuario para cargar sus hijos y eventos.</Text>
               )}
           </View>
           
         </View>
 
-        <View className="mb-4 mt-1 flex-row flex-wrap items-center justify-center">
-          {[
-            { type: 'MEDICINE', label: 'Medicamento' },
-            { type: 'MEDICAL_APPOINTMENT', label: 'Cita médica' },
-            { type: 'GENERAL', label: 'General' },
-            { type: 'VACCINE', label: 'Vacuna' },
-            { type: 'CONDITION', label: 'Síntoma' },
-          ].map(({ type, label }) => (
-            <View key={type} className="mx-2 my-1 flex-row items-center">
-              <View className="mr-1.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: EVENT_COLORS[type as keyof typeof EVENT_COLORS] }} />
-              <Text className="text-xs text-[#6F665F]">{label}</Text>
-            </View>
-          ))}
+        {/* Calendario dentro de una tarjeta blanca, con la leyenda al pie */}
+        <View className="rounded-[28px] bg-nanny-card px-3 pb-4 pt-2" style={SHADOWS.card}>
+          <Calendar
+            firstDay={1}
+            markingType="multi-dot"
+            onDayPress={(day) => {
+              setSelectedDate(day.dateString);
+              if (day.dateString.slice(0, 7) !== visibleMonth.slice(0, 7)) {
+                setVisibleMonth(day.dateString);
+              }
+            }}
+            onMonthChange={(month) => setVisibleMonth(month.dateString)}
+            current={visibleMonth}
+            style={{ backgroundColor: 'transparent'}}
+            theme={{
+              calendarBackground: 'transparent',
+              textMonthFontSize: TYPOGRAPHY.subtitle.fontSize,
+              textDayFontSize: TYPOGRAPHY.body.fontSize,
+              textDayHeaderFontSize: TYPOGRAPHY.caption.fontSize,
+              textSectionTitleColor: COLORS.subtle,
+              dayTextColor: COLORS.text,
+              textDisabledColor: COLORS.borderStrong,
+              todayTextColor: COLORS.primary,
+              selectedDayTextColor: COLORS.text,
+              arrowColor: COLORS.primary }}
+            renderHeader={(date) => (
+              <Text className="text-subtitle font-semibold text-nanny-text">
+                {MONTHS[date.getMonth()]} {date.getFullYear()}
+              </Text>
+            )}
+            renderArrow={(direction: 'left' | 'right') => (
+              <Ionicons name={direction === 'left' ? 'chevron-back' : 'chevron-forward'} size={22} color="#46424A" />
+            )}
+            markedDates={markedDates}
+          />
+
+          <View className="mt-3 flex-row flex-wrap items-center justify-center border-t border-nanny-border pt-3">
+            {[
+              { type: 'MEDICINE', label: 'Medicamento' },
+              { type: 'MEDICAL_APPOINTMENT', label: 'Cita médica' },
+              { type: 'GENERAL', label: 'General' },
+              { type: 'VACCINE', label: 'Vacuna' },
+              { type: 'CONDITION', label: 'Síntoma' },
+            ].map(({ type, label }) => (
+              <View key={type} className="mx-2 my-1 flex-row items-center">
+                <View className="mr-1.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: EVENT_COLORS[type as keyof typeof EVENT_COLORS] }} />
+                <Text className="text-caption text-nanny-muted">{label}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
-        <Calendar
-          firstDay={1}
-          markingType="multi-dot"
-          onDayPress={(day) => {
-            setSelectedDate(day.dateString);
-            if (day.dateString.slice(0, 7) !== visibleMonth.slice(0, 7)) {
-              setVisibleMonth(day.dateString);
-            }
-          }}
-          onMonthChange={(month) => setVisibleMonth(month.dateString)}
-          current={visibleMonth}
-          style={{ backgroundColor: 'transparent'}}
-          theme={{ 
-            calendarBackground: 'transparent', 
-            textMonthFontSize: 18, 
-            textDayFontSize: 18,
-            textDayHeaderFontSize: 15 }}
-          renderHeader={(date) => (
-            <Text className="text-2xl font-semibold text-[#2B2B2B]">
-              {MONTHS[date.getMonth()]} {date.getFullYear()}
-            </Text>
-          )}
-          renderArrow={(direction: 'left' | 'right') => (
-            <Ionicons name={direction === 'left' ? 'chevron-back' : 'chevron-forward'} size={22} color="#7385A3" />
-          )}
-          markedDates={markedDates}
-        />
-
-        <View className="h-px bg-[#E6E0D8] mt-2" />
-
-        <View className="px-6 mt-6">
-          <Text className="text-base text-[#8A7F75]">{formatLongDate(selectedDate)}</Text>
+        <View className="px-1 mt-6">
+          <Text className="text-body font-semibold text-nanny-muted">{formatLongDate(selectedDate)}</Text>
           {loadingEvents ? (
-            <ActivityIndicator className="mt-6" color="#7385A3" />
+            <ActivityIndicator className="mt-6" color="#46424A" />
           ) : eventsError ? (
-            <Text className="mt-5 text-center text-[#8A7F75]">{eventsError}</Text>
+            <Text className="mt-5 text-center text-nanny-muted">{eventsError}</Text>
           ) : eventsForSelectedChild.length === 0 ? (
-            <Text className="mt-6 text-center italic text-[#8A7F75]">
+            <Text className="mt-6 text-center italic text-nanny-muted">
               {userId ? 'No hay eventos para este día.' : 'Selecciona un usuario para consultar sus eventos.'}
             </Text>
           ) : (
@@ -637,9 +652,9 @@ export default function CalendarioScreen() {
 
               return (
                 <View key={event.id} className="mt-4 flex-row items-center">
-                  {/* Tarjeta del evento (a la izquierda) */}
+                  {/* Tarjeta del evento (a la izquierda): blanca; el color del tipo va en el título */}
                   <View
-                    className={`flex-1 rounded-2xl border ${visuals.border} ${visuals.bg} px-4 py-3.5`}
+                    className="flex-1 rounded-2xl border border-nanny-border bg-white px-4 py-3.5"
                   >
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center flex-1 mr-2">
@@ -647,28 +662,28 @@ export default function CalendarioScreen() {
                         <Text
                           numberOfLines={1}
                           style={{ color: visuals.color }}
-                          className="ml-2 text-sm font-semibold"
+                          className="ml-2 text-body font-semibold"
                         >
                           {event.child?.name ?? 'Hijo'} • {visuals.badge}
                         </Text>
                       </View>
-                      <View className="flex-row items-center rounded-full bg-white/70 px-2.5 py-0.5 shadow-sm">
+                      <View className={`flex-row items-center rounded-full ${visuals.bg} px-2.5 py-0.5`}>
                         <Ionicons
                           name="time-outline"
                           size={13}
                           color={visuals.color}
                           style={{ marginRight: 4 }}
                         />
-                        <Text style={{ color: visuals.color }} className="text-xs font-bold">
+                        <Text style={{ color: visuals.color }} className="text-caption font-semibold">
                           {timeStr}
                         </Text>
                       </View>
                     </View>
-                    <Text className="mt-2 text-base font-semibold text-[#2B2B2B]">
+                    <Text className="mt-2 text-body font-semibold text-nanny-text">
                       {event.title}
                     </Text>
                     {!!event.description && (
-                      <Text className="mt-1 text-sm text-[#7A726A]">{event.description}</Text>
+                      <Text className="mt-1 text-body text-nanny-muted">{event.description}</Text>
                     )}
                   </View>
 
@@ -684,9 +699,9 @@ export default function CalendarioScreen() {
                       borderRadius: 22,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: hasNotification ? '#e5edf7' : '#ece6d9',
+                      backgroundColor: hasNotification ? '#CFE7F9' : '#FFFFFF',
                       borderWidth: 1.5,
-                      borderColor: hasNotification ? '#6d83a1' : '#ded6c7',
+                      borderColor: hasNotification ? '#46424A' : '#E6E6E3',
                       shadowColor: '#000',
                       shadowOffset: { width: 0, height: 1 },
                       shadowOpacity: 0.08,
@@ -701,12 +716,12 @@ export default function CalendarioScreen() {
                     }
                   >
                     {isToggling ? (
-                      <ActivityIndicator size="small" color="#6d83a1" />
+                      <ActivityIndicator size="small" color="#46424A" />
                     ) : (
                       <Ionicons
                         name={hasNotification ? 'notifications' : 'notifications-off-outline'}
                         size={20}
-                        color={hasNotification ? '#4a678f' : '#8A7F75'}
+                        color={hasNotification ? '#46424A' : '#5A5A5E'}
                       />
                     )}
                   </TouchableOpacity>}
@@ -715,29 +730,21 @@ export default function CalendarioScreen() {
             })
           )}
         </View>
+        </View>
       </ScrollView>
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('CrearEvento', { userId, selectedDate })}
-        style={{
-          position: 'absolute',
-          bottom: 24,
-          right: 24,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: '#6d83a1',
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 4.65,
-          elevation: 8,
-        }}
-      >
-        <Ionicons name="add" size={32} color="#ffffff" />
-      </TouchableOpacity>
-    </SafeAreaView>
+      {/* Botón "+" redondo, abajo a la derecha */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 20, bottom: 24, alignItems: 'flex-end' }}>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('CrearEvento', { userId, selectedDate })}
+          style={[{ backgroundColor: COLORS.selected }, SHADOWS.floating]}
+          className="h-14 w-14 items-center justify-center rounded-full"
+          accessibilityRole="button"
+          accessibilityLabel="Crear evento"
+        >
+          <Ionicons name="add" size={26} color={COLORS.text} />
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }

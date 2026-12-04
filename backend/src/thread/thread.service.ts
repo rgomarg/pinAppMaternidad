@@ -6,6 +6,7 @@ import { UpdateThreadDto } from './dto/update-thread.dto';
 import { ListThreadsQueryDto } from './dto/list-threads-query.dto';
 import { buildMessageTree } from './message-tree';
 import { assertNotBlocked, visibleMessageWhere, visibleThreadWhere } from './visibility';
+import { extractHashtags, normalizeHashtag } from '../hashtag/hashtag.util';
 
 // Datos públicos del autor (nunca email ni password)
 export const authorSelect = { id: true, name: true, surname: true, avatarUrl: true, role: true, isPediatrician: true } satisfies Prisma.UserSelect;
@@ -25,6 +26,7 @@ const threadSummarySelect = {
   createdAt: true,
   owner: { select: authorSelect },
   tags: { select: { id: true, name: true } },
+  hashtags: { select: { id: true, name: true }, orderBy: { name: 'asc' } },
 } satisfies Prisma.ThreadSelect;
 
 @Injectable()
@@ -38,6 +40,7 @@ export class ThreadService {
     }
     assertNotBlocked(owner);
     await this.assertTagsExist(tagIds);
+    const hashtags = await this.ensureHashtags(content);
 
     const thread = await this.prisma.thread.create({
       data: {
@@ -45,16 +48,19 @@ export class ThreadService {
         content,
         ownerId,
         tags: tagIds?.length ? { connect: tagIds.map((id) => ({ id })) } : undefined,
+        hashtags: hashtags.length ? { connect: hashtags.map((name) => ({ name })) } : undefined,
       },
       select: threadSummarySelect,
     });
     return { ...thread, owner: formatAuthor(thread.owner) };
   }
 
-  async findAll({ tagId, page, limit }: ListThreadsQueryDto) {
+  async findAll({ tagId, hashtag, page, limit }: ListThreadsQueryDto) {
+    const hashtagName = hashtag ? normalizeHashtag(hashtag) : '';
     const where: Prisma.ThreadWhereInput = {
       ...visibleThreadWhere,
       ...(tagId && { tags: { some: { id: tagId } } }),
+      ...(hashtagName && { hashtags: { some: { name: hashtagName } } }),
     };
 
     const [items, total] = await this.prisma.$transaction([
@@ -144,6 +150,7 @@ export class ThreadService {
   async update(id: number, { ownerId, title, content, tagIds }: UpdateThreadDto) {
     await this.assertOwner(id, ownerId);
     await this.assertTagsExist(tagIds);
+    const hashtags = content !== undefined ? await this.ensureHashtags(content) : undefined;
 
     const thread = await this.prisma.thread.update({
       where: { id },
@@ -152,6 +159,8 @@ export class ThreadService {
         content,
         // set reemplaza todos los tags del hilo por los enviados
         tags: tagIds ? { set: tagIds.map((tagId) => ({ id: tagId })) } : undefined,
+        // Si cambia el texto, los hashtags se recalculan a partir de él
+        hashtags: hashtags ? { set: hashtags.map((name) => ({ name })) } : undefined,
       },
       select: threadSummarySelect,
     });
@@ -175,6 +184,15 @@ export class ThreadService {
     if (thread.ownerId !== userId) {
       throw new ForbiddenException('Only the owner can modify this thread');
     }
+  }
+
+  // Crea en la BD los hashtags del texto que aún no existan y devuelve sus nombres normalizados
+  private async ensureHashtags(content: string) {
+    const names = extractHashtags(content);
+    if (names.length) {
+      await this.prisma.hashtag.createMany({ data: names.map((name) => ({ name })), skipDuplicates: true });
+    }
+    return names;
   }
 
   private async assertTagsExist(tagIds?: number[]) {

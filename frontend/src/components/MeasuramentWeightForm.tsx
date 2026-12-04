@@ -4,15 +4,19 @@ import {
   Text, 
   TouchableOpacity, 
   TextInput, 
-  Modal, 
-  KeyboardAvoidingView, 
+  KeyboardAvoidingView,  
   Platform,
   ScrollView,
-  Alert 
+  Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ScaledModal } from './TabletViewport';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { API_URL } from '../api/config';
+import { COLORS, SHADOWS } from '../theme';
+import ScreenBackground from './ScreenBackground';
+import { getPenguinAvatar, PenguinAvatarArt } from './PenguinAvatar';
 
 // Configuración de idioma español para el calendario
 const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -39,6 +43,8 @@ interface ActualizarPesoModalProps {
   visible: boolean;
   childId?: number | null;
   childName?: string;
+  /** Child.avatarUrl: "penguin:N", una URL o nada */
+  childAvatarUrl?: string | null;
   pesoAnterior?: number;
   onClose: () => void;
   onSuccess?: () => void; 
@@ -48,6 +54,7 @@ export default function ActualizarPesoModal({
   visible,    
   childId,  
   childName = 'Menor',
+  childAvatarUrl,
   pesoAnterior,
   onClose,
   onSuccess,
@@ -170,25 +177,27 @@ export default function ActualizarPesoModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <ScaledModal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/40">
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="bg-white rounded-t-[32px] pt-6 pb-8 px-6 max-h-[92%]"
+          className="overflow-hidden rounded-t-[32px] pt-6 pb-8 px-6 max-h-[92%]"
+          style={{ backgroundColor: COLORS.background }}
         >
+          <ScreenBackground />
           {/* Cabecera */}
-          <View className="flex-row justify-between items-center pb-4 border-b border-gray-200 mb-4">
+          <View className="flex-row justify-between items-center pb-5 mb-2">
             <TouchableOpacity onPress={onClose} disabled={guardando}>
-              <Text className="text-nanny-muted text-base font-medium">Cancelar</Text>
+              <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
             </TouchableOpacity>
             
-            <Text className="text-lg font-bold text-nanny-text">Actualizar peso</Text>
+            <Text className="font-figtree-medium text-[22px] text-nanny-text">Actualizar peso</Text>
             
             <TouchableOpacity
               onPress={handleGuardar}
               disabled={guardando || !isValid}
             >
-              <Text className={`text-base font-bold ${isValid && !guardando ? 'text-nanny-blue' : 'text-gray-300'}`}>
+              <Text className={`font-figtree-medium text-[16px] ${isValid && !guardando ? 'text-nanny-text' : 'text-nanny-subtle'}`}>
                 {guardando ? 'Guardando...' : 'Guardar'}
               </Text>
             </TouchableOpacity>
@@ -196,13 +205,18 @@ export default function ActualizarPesoModal({
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* Tarjeta de perfil (Niño) */}
-            <View className="flex-row items-center bg-nanny-card p-4 rounded-2xl mb-5">
-              <View className="w-12 h-12 bg-gray-300 rounded-full mr-4 overflow-hidden items-center justify-center">
-                <Ionicons name="person" size={24} color="#808080" />
+            <View className="flex-row items-center bg-nanny-card px-5 py-5 rounded-[28px] mb-6" style={SHADOWS.card}>
+              {/* Avatar del menor: pingüino elegido, foto o círculo gris si no tiene */}
+              <View className="w-16 h-16 bg-nanny-placeholder rounded-full mr-5 overflow-hidden">
+                {getPenguinAvatar(childAvatarUrl) ? (
+                  <PenguinAvatarArt avatar={getPenguinAvatar(childAvatarUrl)!} size={64} />
+                ) : childAvatarUrl ? (
+                  <Image source={{ uri: childAvatarUrl }} style={{ width: 64, height: 64 }} resizeMode="cover" />
+                ) : null}
               </View>
               <View>
-                <Text className="font-bold text-nanny-text text-base">{childName}</Text>
-                <Text className="text-nanny-muted text-sm mt-0.5">
+                <Text className="font-figtree-medium text-[20px] text-nanny-text">{childName}</Text>
+                <Text className="text-nanny-muted text-body mt-0.5">
                   Peso anterior: {pesoAnterior != null ? `${pesoAnterior} kg` : 'Sin registro previo'}
                 </Text>
               </View>
@@ -210,16 +224,17 @@ export default function ActualizarPesoModal({
 
             {/* Input: Nuevo valor */}
             <View className="mb-5">
-              <Text className="text-nanny-muted text-sm mb-2 ml-1">Nuevo valor de peso *</Text>
+              <Text className="mb-3 ml-1 font-figtree-medium text-[17px] text-nanny-text">Nuevo valor de peso *</Text>
               <View 
-                className={`flex-row items-center bg-nanny-card rounded-2xl px-4 py-3 h-14 ${
-                  isInvalid ? 'border border-red-400 bg-red-50/20' : ''
+                className={`flex-row items-center bg-nanny-card rounded-full px-6 py-3 h-14 border ${
+                  isInvalid ? 'border-red-400' : 'border-transparent'
                 }`}
+                style={SHADOWS.field}
               >
                 <TextInput
-                  className="flex-1 text-base text-nanny-text font-medium"
+                  className="flex-1 text-body text-nanny-text font-medium"
                   placeholder="Ej. 12.5"
-                  placeholderTextColor="#a39d94"
+                  placeholderTextColor="#9E9EA3"
                   keyboardType="decimal-pad"
                   value={nuevoPeso}
                   onChangeText={setNuevoPeso}
@@ -227,21 +242,21 @@ export default function ActualizarPesoModal({
                 {/* Botones de flechas (estilo spinner funcional) */}
                 <View className="flex-col bg-white rounded px-1.5 py-1 ml-2 mr-3 justify-center items-center shadow-sm">
                   <TouchableOpacity onPress={handleIncrement} hitSlop={{ top: 5, bottom: 2, left: 5, right: 5 }}>
-                    <Ionicons name="caret-up" size={12} color="#6d83a1" />
+                    <Ionicons name="caret-up" size={12} color="#46424A" />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={handleDecrement} hitSlop={{ top: 2, bottom: 5, left: 5, right: 5 }}>
-                    <Ionicons name="caret-down" size={12} color="#6d83a1" />
+                    <Ionicons name="caret-down" size={12} color="#46424A" />
                   </TouchableOpacity>
                 </View>
-                <Text className="text-nanny-text font-bold text-base">kg</Text>
+                <Text className="text-nanny-text font-semibold text-body">kg</Text>
               </View>
 
               {getValidationMessage() ? (
-                <Text className="text-red-500 text-xs mt-1.5 ml-1 font-medium">
+                <Text className="text-red-500 text-caption mt-1.5 ml-1 font-medium">
                   {getValidationMessage()}
                 </Text>
               ) : (
-                <Text className="text-nanny-muted text-xs mt-1.5 ml-1">
+                <Text className="text-nanny-muted text-caption mt-1.5 ml-1">
                   Valores válidos: entre {MIN_WEIGHT} kg y {MAX_WEIGHT} kg.
                 </Text>
               )}
@@ -249,33 +264,34 @@ export default function ActualizarPesoModal({
 
             {/* Input: Fecha */}
             <View className="mb-5">
-              <Text className="text-nanny-muted text-sm mb-2 ml-1">Fecha de la medición *</Text>
+              <Text className="mb-3 ml-1 font-figtree-medium text-[17px] text-nanny-text">Fecha de la medición *</Text>
               <TouchableOpacity 
                 onPress={() => setShowDatePicker(!showDatePicker)}
                 activeOpacity={0.7}
-                className="flex-row items-center bg-nanny-card rounded-2xl px-4 py-3 h-14"
+                className="flex-row items-center bg-nanny-card rounded-full px-6 py-3 h-14"
+                style={SHADOWS.field}
               >
-                <Text className="flex-1 text-base text-nanny-text font-medium">
+                <Text className="flex-1 text-body text-nanny-text font-medium">
                   {formatDate(fecha)}
                 </Text>
                 <Ionicons 
                   name={showDatePicker ? "chevron-up" : "calendar-outline"} 
                   size={20} 
-                  color="#3a3a3a" 
+                  color="#1C1C1E" 
                 />
               </TouchableOpacity>
 
               {showDatePicker && (
-                <View className="mt-2 bg-white rounded-2xl p-3 border border-gray-200 shadow-sm">
-                  <View className="flex-row justify-between items-center pb-2 mb-2 border-b border-gray-100">
-                    <Text className="text-xs font-semibold text-nanny-muted uppercase">
+                <View className="mt-2 bg-white rounded-2xl p-3 border border-nanny-border shadow-sm">
+                  <View className="flex-row justify-between items-center pb-2 mb-2 border-b border-nanny-border">
+                    <Text className="text-caption font-semibold text-nanny-muted uppercase">
                       Seleccionar fecha
                     </Text>
                     <TouchableOpacity 
                       onPress={() => setShowDatePicker(false)}
-                      className="px-2 py-1 bg-gray-100 rounded-lg"
+                      className="px-2 py-1 bg-nanny-soft rounded-lg"
                     >
-                      <Text className="text-xs font-medium text-nanny-text">Cerrar</Text>
+                      <Text className="text-caption font-medium text-nanny-text">Cerrar</Text>
                     </TouchableOpacity>
                   </View>
                   <Calendar
@@ -285,14 +301,14 @@ export default function ActualizarPesoModal({
                     onDayPress={handleDayPress}
                     theme={{
                       calendarBackground: 'transparent',
-                      textSectionTitleColor: '#6d83a1',
-                      selectedDayBackgroundColor: '#6d83a1',
-                      selectedDayTextColor: '#ffffff',
-                      todayTextColor: '#6d83a1',
-                      dayTextColor: '#2d3748',
-                      textDisabledColor: '#cbd5e1',
-                      arrowColor: '#6d83a1',
-                      monthTextColor: '#2d3748',
+                      textSectionTitleColor: '#46424A',
+                      selectedDayBackgroundColor: '#CFE7F9',
+                      selectedDayTextColor: '#1C1C1E',
+                      todayTextColor: '#46424A',
+                      dayTextColor: '#1C1C1E',
+                      textDisabledColor: '#9E9EA3',
+                      arrowColor: '#46424A',
+                      monthTextColor: '#1C1C1E',
                       textDayFontSize: 14,
                       textMonthFontSize: 16,
                       textDayHeaderFontSize: 12,
@@ -301,11 +317,11 @@ export default function ActualizarPesoModal({
                       <Ionicons 
                         name={direction === 'left' ? 'chevron-back' : 'chevron-forward'} 
                         size={20} 
-                        color="#6d83a1" 
+                        color="#46424A" 
                       />
                     )}
                     markedDates={{
-                      [toYMD(fecha)]: { selected: true, selectedColor: '#6d83a1' },
+                      [toYMD(fecha)]: { selected: true, selectedColor: '#CFE7F9' },
                     }}
                   />
                 </View>
@@ -313,9 +329,9 @@ export default function ActualizarPesoModal({
             </View>
 
             {/* Mensaje de Info inferior */}
-            <View className="flex-row bg-[#f0f6fa] border border-[#d4e3f0] rounded-xl p-4 mt-2 mb-6">
-              <Ionicons name="information-circle-outline" size={22} color="#6d83a1" style={{ marginTop: -1 }} />
-              <Text className="text-nanny-blue text-sm ml-3 flex-1 leading-5 font-medium">
+            <View className="flex-row bg-white/70 rounded-[24px] p-4 mt-2 mb-6">
+              <Ionicons name="information-circle-outline" size={22} color="#46424A" style={{ marginTop: -1 }} />
+              <Text className="text-nanny-text text-body ml-3 flex-1 leading-5 font-figtree">
                 La nueva medición se añadirá a la curva de crecimiento y actualizará el valor actual de peso.
               </Text>
             </View>
@@ -323,6 +339,6 @@ export default function ActualizarPesoModal({
 
         </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </ScaledModal>
   );
 }

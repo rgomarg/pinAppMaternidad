@@ -1,6 +1,7 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -8,6 +9,8 @@ import {
   ScrollView,
   Text,
   TouchableOpacity,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -30,14 +33,17 @@ import MessageItem from "../../components/foro/MessageItem";
 import ModeratableAuthor from "../../components/foro/ModeratableAuthor";
 import ReplyComposer from "../../components/foro/ReplyComposer";
 import ReportModal from "../../components/foro/ReportModal";
+import HashtagText from "../../components/foro/HashtagText";
 import {
   ProUpgradeModal,
   SummaryButton,
   SummaryCard,
   useThreadSummary,
 } from "../../components/foro/ThreadSummary";
+import ScreenBackground from '../../components/ScreenBackground';
+import { COLORS, SHADOWS } from '../../theme';
 
-const SCREEN_PADDING = 24;
+const SCREEN_PADDING = 16;
 
 export default function ThreadDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -45,6 +51,10 @@ export default function ThreadDetailScreen() {
   const route = useRoute<any>();
   const threadId: number = route.params.threadId;
   const { selectedUserId, selectedUserRole, isAdmin } = useFamilySelection();
+
+  // Vuelve al listado del foro filtrando por el hashtag pulsado en el texto del hilo
+  const openHashtag = (hashtag: string) =>
+    navigation.popTo("ThreadList", { hashtag, hashtagAt: Date.now() });
   // Resumen con IA: solo usuarios PRO (el backend lo vuelve a comprobar con ProGuard)
   const summary = useThreadSummary(
     threadId,
@@ -64,6 +74,34 @@ export default function ThreadDetailScreen() {
     type: "THREAD" | "MESSAGE";
     id: number;
   } | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const headerProgress = useRef(new Animated.Value(1)).current;
+  const headerHidden = useRef(false);
+  const lastScrollY = useRef(0);
+
+  const setHeaderHiddenState = (hidden: boolean) => {
+    if (headerHidden.current === hidden) return;
+    headerHidden.current = hidden;
+    Animated.timing(headerProgress, {
+      toValue: hidden ? 0 : 1,
+      duration: hidden ? 180 : 360,
+      delay: hidden ? 0 : 80,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const handleContentScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = Math.max(0, event.nativeEvent.contentOffset.y);
+    const delta = y - lastScrollY.current;
+    if (y <= 16) {
+      setHeaderHiddenState(false);
+    } else if (delta > 4) {
+      setHeaderHiddenState(true);
+    } else if (delta < -4) {
+      setHeaderHiddenState(false);
+    }
+    lastScrollY.current = y;
+  };
 
   // selectedUserId permite al backend marcar los mensajes con like del usuario
   const loadThread = useCallback(async () => {
@@ -173,57 +211,84 @@ export default function ThreadDetailScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, paddingTop: insets.top }}
-      className="bg-nanny-bg"
+      behavior="padding"
+      style={{ flex: 1, paddingTop: insets.top, backgroundColor: COLORS.background }}
     >
-      <View className="flex-row items-center justify-between px-6 py-3">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          className="flex-row items-center"
-          accessibilityRole="button"
-          accessibilityLabel="Volver al foro"
-        >
-          <Ionicons name="chevron-back" size={18} color="#6d83a1" />
-          <Text className="ml-1 text-sm text-nanny-blue">Foro</Text>
-        </TouchableOpacity>
-        {thread && thread.owner.id === selectedUserId ? (
+      <ScreenBackground />
+      {/* Cabecera transparente sobre el degradado, como el resto de pantallas */}
+      <Animated.View
+        onLayout={(event) => {
+          if (headerHeight === 0) setHeaderHeight(event.nativeEvent.layout.height);
+        }}
+        style={[
+          { overflow: 'hidden' },
+          headerHeight > 0
+            ? {
+                height: headerProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, headerHeight],
+                }),
+                opacity: headerProgress,
+                transform: [{ translateY: headerProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-headerHeight, 0],
+                }) }],
+              }
+            : undefined,
+        ]}
+      >
+        <View className="flex-row items-center justify-between px-5 pb-3 pt-5">
           <TouchableOpacity
-            onPress={deleteThread}
+            onPress={() => navigation.goBack()}
+            className="min-w-[96px] flex-row items-center"
             accessibilityRole="button"
-            accessibilityLabel="Eliminar hilo"
+            accessibilityLabel="Volver al foro"
           >
-            <Ionicons name="trash-outline" size={20} color="#cc7a66" />
+            <Ionicons name="chevron-back" size={20} color={COLORS.text} />
+            <Text className="ml-1 font-figtree text-[16px] text-nanny-text">Foro</Text>
           </TouchableOpacity>
-        ) : (
-          thread &&
-          isAdmin && (
-            <TouchableOpacity
-              onPress={moderateThread}
-              className="flex-row items-center"
-              accessibilityRole="button"
-              accessibilityLabel="Eliminar hilo como administrador"
-            >
-              <Ionicons name="shield-outline" size={18} color="#cc7a66" />
-              <Text className="ml-1 text-sm font-semibold text-nanny-red">
-                Eliminar
-              </Text>
-            </TouchableOpacity>
-          )
-        )}
-      </View>
+          <Text className="font-figtree-medium text-[22px] text-nanny-text">Conversación</Text>
+          <View className="min-w-[96px] items-end">
+            {thread && thread.owner.id === selectedUserId ? (
+              <TouchableOpacity
+                onPress={deleteThread}
+                accessibilityRole="button"
+                accessibilityLabel="Eliminar hilo"
+              >
+                <Ionicons name="trash-outline" size={20} color={COLORS.danger} />
+              </TouchableOpacity>
+            ) : (
+              thread &&
+              isAdmin && (
+                <TouchableOpacity
+                  onPress={moderateThread}
+                  className="flex-row items-center"
+                  accessibilityRole="button"
+                  accessibilityLabel="Eliminar hilo como administrador"
+                >
+                  <Ionicons name="shield-outline" size={18} color={COLORS.danger} />
+                  <Text className="ml-1 font-figtree-medium text-[16px] text-nanny-danger">Eliminar</Text>
+                </TouchableOpacity>
+              )
+            )}
+          </View>
+        </View>
+      </Animated.View>
 
       {loading ? (
         <ActivityIndicator
           size="large"
-          color="#6d83a1"
+          color={COLORS.primary}
           style={{ marginTop: 48 }}
         />
       ) : !thread ? (
-        <Text className="mt-12 px-6 text-center text-nanny-muted">{error}</Text>
+        <Text className="mt-12 px-6 text-center font-figtree text-nanny-muted">{error}</Text>
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING, paddingBottom: 48 }}
+          contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING, paddingTop: 16, paddingBottom: 32 }}
+          onScroll={handleContentScroll}
+          scrollEventThrottle={16}
+          keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -234,43 +299,47 @@ export default function ThreadDetailScreen() {
             />
           }
         >
-          <View className="mb-6">
+          {/* Tarjeta del hilo */}
+          <View className="mb-7 rounded-[28px] bg-nanny-card p-5" style={SHADOWS.card}>
             {/* Al bloquear al autor el hilo deja de ser público, así que se vuelve al listado */}
             <ModeratableAuthor
               author={thread.owner}
               onBlocked={() => navigation.goBack()}
-              className="mb-3 flex-row items-center self-start"
+              className="mb-5 flex-row items-center self-start"
             >
-              <AuthorAvatar author={thread.owner} />
+              <AuthorAvatar author={thread.owner} size={44} />
               <View className="ml-3">
                 <View className="flex-row items-center">
-                  <Text className="text-sm font-semibold text-nanny-text">
+                  <Text className="font-figtree-medium text-[16px] text-nanny-text">
                     {thread.owner.name}
                   </Text>
                   <ProBadge author={thread.owner} />
                 </View>
-                <Text className="text-xs text-nanny-muted">
+                <Text className="font-figtree text-[13px] text-nanny-subtle">
                   {timeAgo(thread.createdAt)}
                 </Text>
               </View>
             </ModeratableAuthor>
-            <Text className="mb-2 text-2xl font-semibold text-nanny-text">
+            <Text className="font-figtree-medium text-[22px] leading-[29px] text-nanny-text">
               {thread.title}
             </Text>
-            <Text className="text-base leading-6 text-nanny-text">
+            <HashtagText
+              className="mt-4 text-justify font-figtree text-[15px] leading-[24px] text-nanny-muted"
+              hashtags={thread.hashtags.map((h) => h.name)}
+              onPressHashtag={openHashtag}
+            >
               {thread.content}
-            </Text>
-            <View className="mt-3 flex-row flex-wrap gap-2">
-              {thread.tags.map((tag) => (
-                <Text
-                  key={tag.id}
-                  className="rounded-full bg-nanny-card px-3 py-1 text-xs text-nanny-blue"
-                >
-                  #{tag.name}
-                </Text>
-              ))}
-            </View>
-            <View className="mt-4 flex-row flex-wrap items-center gap-2">
+            </HashtagText>
+            {thread.tags.length > 0 && (
+              <View className="mt-4 flex-row flex-wrap gap-2">
+                {thread.tags.map((tag) => (
+                  <View key={tag.id} className="rounded-full bg-nanny-soft px-2.5 py-0.5">
+                    <Text className="font-figtree text-[12px] text-nanny-primary-dark">{tag.name}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            <View className="mt-4 flex-row items-center justify-between border-t border-nanny-border pt-4">
               <SummaryButton state={summary} />
               {thread.owner.id !== selectedUserId && (
                 <TouchableOpacity
@@ -278,16 +347,19 @@ export default function ThreadDetailScreen() {
                     setReportTarget({ type: "THREAD", id: thread.id })
                   }
                   disabled={thread.reportedByMe}
-                  className="flex-row items-center rounded-full bg-nanny-card px-4 py-2"
+                  className="flex-row items-center px-1 py-2"
                   accessibilityRole="button"
                   accessibilityLabel={thread.reportedByMe ? "Hilo ya reportado" : "Reportar hilo"}
                 >
                   <Ionicons
                     name={thread.reportedByMe ? "flag" : "flag-outline"}
-                    size={14}
-                    color={thread.reportedByMe ? "#cc7a66" : "#808080"}
+                    size={18}
+                    color={thread.reportedByMe ? COLORS.danger : COLORS.text}
                   />
-                  <Text className="ml-1 text-sm font-semibold text-nanny-muted">
+                  <Text
+                    style={{ color: thread.reportedByMe ? COLORS.danger : COLORS.text }}
+                    className="ml-2 font-figtree text-[16px]"
+                  >
                     {thread.reportedByMe ? "Reportado" : "Reportar"}
                   </Text>
                 </TouchableOpacity>
@@ -296,15 +368,16 @@ export default function ThreadDetailScreen() {
             <SummaryCard state={summary} />
           </View>
 
-          <Text className="mb-3 text-base font-bold uppercase tracking-wider text-nanny-muted">
-            {thread.messageCount === 1
-              ? "1 respuesta"
-              : `${thread.messageCount} respuestas`}
-          </Text>
+          <View className="mb-3 ml-1 flex-row items-baseline">
+            <Text className="font-figtree-medium text-[16px] text-nanny-text">Respuestas</Text>
+            <Text className="ml-1.5 font-figtree text-[14px] text-nanny-subtle">· {thread.messageCount}</Text>
+          </View>
           {thread.messages.length === 0 ? (
-            <Text className="text-nanny-muted">
-              Nadie ha respondido todavía.
-            </Text>
+            <View className="items-center rounded-[22px] bg-nanny-card px-5 py-6" style={SHADOWS.card}>
+              <Text className="text-center font-figtree text-[14px] text-nanny-muted">
+                Nadie ha respondido todavía. ¡Escribe la primera respuesta!
+              </Text>
+            </View>
           ) : (
             // Cada conversación (mensaje de primer nivel + sus respuestas) tiene su propio
             // scroll horizontal: si la sangría la saca de la pantalla se desplaza sin mover las demás
@@ -312,6 +385,7 @@ export default function ThreadDetailScreen() {
               <ConversationScroll key={message.id}>
                 <MessageItem
                   message={message}
+                  replyTargetId={replyingTo?.id}
                   availableWidth={conversationWidth}
                   userId={selectedUserId}
                   onReply={setReplyingTo}
@@ -334,8 +408,8 @@ export default function ThreadDetailScreen() {
             onSend={sendReply}
           />
         ) : (
-          <Text className="border-t border-nanny-card bg-white px-6 py-4 text-center text-sm text-nanny-muted">
-            Elige un usuario en la pestaña Datos para poder responder.
+          <Text className="bg-white px-6 py-4 text-center font-figtree text-body text-nanny-muted">
+            Elige un usuario en la pestaña Inicio para poder responder.
           </Text>
         ))}
       {reportTarget && (

@@ -123,6 +123,7 @@ model User {
   createdAt     DateTime  @default(now())
   pushToken     String?   //Guarda el ExponentPushToken del movil que sea el user  
   blockedAt     DateTime? // Moderación: si tiene fecha, el usuario está bloqueado y su contenido se oculta del público
+  isForumOnly   Boolean   @default(false) // Solo participa en el foro: no aparece en el selector de perfiles
 
   // Relaciones
   children      Child[]
@@ -145,7 +146,8 @@ model Child {
   bloodGroup    String?
   allergies     String?
   sex           Sex?     // Necesario para comparar con las curvas de la OMS (distintas para niños y niñas)
-  
+  avatarUrl     String?  // Foto del menor (URL remota o data URI), se muestra en los chips de la Home
+
   // Relación con el padre/madre (User)
   parentId      Int
   parent        User      @relation(fields: [parentId], references: [id], onDelete: Cascade)
@@ -311,6 +313,7 @@ model Thread {
 
   messages      Message[]
   tags          Tag[]     
+  hashtags      Hashtag[] // #palabras escritas en el texto del hilo
 
   @@index([createdAt])
   @@index([ownerId])
@@ -363,6 +366,16 @@ model Tag {
   id            Int       @id @default(autoincrement())
   name          String    @unique
   
+  threads       Thread[]
+}
+
+// Hashtags libres que escriben los usuarios en el texto del hilo (#porteo).
+// Se guardan normalizados (minúsculas y sin tildes) para que #Cólicos y #colicos sean el mismo
+model Hashtag {
+  id            Int       @id @default(autoincrement())
+  name          String    @unique
+  createdAt     DateTime  @default(now())
+
   threads       Thread[]
 }
 
