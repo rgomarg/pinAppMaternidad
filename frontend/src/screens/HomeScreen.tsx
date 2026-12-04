@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, Image, TouchableOpacity, ScrollView, FlatList, ActivityIndicator, TextInput, KeyboardAvoidingView, type ScrollViewInstance, Linking, useWindowDimensions } from 'react-native';
 import { ScaledModal, useViewport } from '../components/TabletViewport';
+import ModalBackdrop from '../components/ModalBackdrop';
 import { Ionicons } from '@expo/vector-icons'; 
 import { API_URL } from '../api/config';
 import { setNotificationPreferences } from '../services/notificationService';
@@ -584,25 +585,43 @@ export default function HomeScreen() {
   const alturaActual = medicionesAltura[0]?.height;
   const cambioAltura = changeLabel(medicionesAltura, 'height', 'cm');
 
-  // Resumen de crecimiento: "estable" o "inestable" según haya saltos bruscos entre mediciones
-  // seguidas. El mensaje de debajo usa el aviso del backend (percentiles OMS) si lo hay.
-  const insight = growth.data?.weight?.insight ?? growth.data?.height?.insight ?? null;
+  // Resumen de crecimiento. Se usa el aviso más grave entre peso y altura (percentiles OMS
+  // calculados en el backend) y, aparte, si hay saltos bruscos entre mediciones seguidas.
+  // Título de 2 líneas, de más a menos grave:
+  //  - "Fuera de percentiles": por debajo del P3 o por encima del P97
+  //  - "Crecimiento a vigilar": ha cambiado de percentil (si sigue así, se aleja de su curva)
+  //  - "Crecimiento inestable": saltos bruscos entre mediciones cercanas (posible error de registro)
+  //  - "Crecimiento estable": todo en orden
+  const INSIGHT_SEVERITY = { ok: 0, warning: 1, alert: 2 } as const;
+  const insight =
+    [growth.data?.weight?.insight, growth.data?.height?.insight]
+      .filter((i): i is NonNullable<typeof i> => i != null)
+      .sort((a, b) => INSIGHT_SEVERITY[b.level] - INSIGHT_SEVERITY[a.level])[0] ?? null;
   const hasEnoughMeasurements = medicionesPeso.length >= 2 || medicionesAltura.length >= 2;
   const isUnstable = hasUnstableJump(medicionesPeso, 'weight') || hasUnstableJump(medicionesAltura, 'height');
-  const growthStatus = !hasEnoughMeasurements
-    ? null
-    : isUnstable ? 'inestable' : 'estable';
+  const growthTitle: [string, string | null] =
+    insight?.level === 'alert'
+      ? ['Fuera de', 'percentiles']
+      : insight?.level === 'warning'
+        ? ['Crecimiento', 'a vigilar']
+        : !hasEnoughMeasurements
+          ? ['Crecimiento', null]
+          : isUnstable
+            ? ['Crecimiento', 'inestable']
+            : ['Crecimiento', 'estable'];
   // Mantiene 34px en móviles donde "Crecimiento" cabe en una línea y reduce solo en pantallas estrechas o con escala de fuente grande
   const availableGrowthTitleWidth = Math.max(120, viewportWidth - 196);
   const growthFontSize = Math.max(20, Math.min(34, Math.floor(availableGrowthTitleWidth / (5.65 * fontScale))));
   const growthLineHeight = Math.round(growthFontSize * 1.18);
-  const growthMessage = !hasEnoughMeasurements
-    ? 'Añade mediciones para ver su evolución.'
-    : isUnstable
-      ? 'Hay cambios bruscos entre mediciones cercanas. Revisa los registros o consulta con su pediatra.'
-      : insight && insight.level !== 'ok'
-        ? insight.message
-        : `¡${activeChild?.name} está creciendo correctamente!`;
+  // La frase de debajo explica el título (p. ej. "Peso por debajo del percentil 3. Coméntalo...")
+  const growthMessage =
+    insight && insight.level !== 'ok'
+      ? `${insight.title}. ${insight.message}`
+      : !hasEnoughMeasurements
+        ? 'Añade mediciones para ver su evolución.'
+        : isUnstable
+          ? 'Hay cambios bruscos entre mediciones cercanas. Revisa los registros o consulta con su pediatra.'
+          : `¡${activeChild?.name} está creciendo correctamente!`;
   const sparklineValues: number[] = (
     growth.data?.weight?.points.map((p) => p.value) ?? [...medicionesPeso].reverse().map((m: any) => m.weight)
   ).slice(-4);
@@ -787,9 +806,9 @@ export default function HomeScreen() {
                           adjustsFontSizeToFit
                           minimumFontScale={0.75}
                         >
-                          Crecimiento
+                          {growthTitle[0]}
                         </Text>
-                        {growthStatus && (
+                        {growthTitle[1] && (
                           <Text
                             className="font-figtree-medium text-nanny-text"
                             style={{ fontSize: growthFontSize, lineHeight: growthLineHeight }}
@@ -797,7 +816,7 @@ export default function HomeScreen() {
                             adjustsFontSizeToFit
                             minimumFontScale={0.75}
                           >
-                            {growthStatus}
+                            {growthTitle[1]}
                           </Text>
                         )}
                       </View>
@@ -1188,8 +1207,15 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* Modal para elegir usuario */}
-      <ScaledModal visible={isUserModalVisible} animationType="slide" transparent={true}>
+      <ScaledModal
+        visible={isUserModalVisible}
+        animationType="slide"
+        transparent={true}
+        // Botón "atrás" de Android
+        onRequestClose={() => setIsUserModalVisible(false)}
+      >
         <View className="flex-1 justify-end bg-black/50">
+          <ModalBackdrop onPress={() => setIsUserModalVisible(false)} />
           <View className="bg-white rounded-t-3xl p-6 min-h-[300px]">
             <View className="flex-row justify-between items-center mb-4">
               <Text className="font-figtree-semibold text-subtitle text-nanny-text">Elegir Usuario</Text>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { ScaledModal } from './TabletViewport';
+import ModalBackdrop from './ModalBackdrop';
 import { resetDemoDatabase } from '../api/demo';
 import { useRestartApp } from '../context/AppSessionContext';
 import { clearLocalDemoData } from '../services/demoCleanup';
@@ -53,6 +54,8 @@ export default function DemoResetModal({ visible, onClose }: { visible: boolean;
     // Una vez reiniciada, la única salida es volver al inicio: lo que hay en pantalla ya no existe
     <ScaledModal visible={visible} transparent animationType="fade" onRequestClose={done ? restartApp : close}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 }}>
+        {/* Tras reiniciar no se cierra tocando fuera: hay que volver al inicio */}
+        <ModalBackdrop onPress={close} disabled={done || loading} />
         <View className="rounded-3xl bg-nanny-bg p-6">
           <Text className="text-center font-figtree-semibold text-subtitle text-nanny-text">Modo desarrollador</Text>
           {done ? (
