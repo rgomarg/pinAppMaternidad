@@ -14,6 +14,7 @@ import { ConditionModule } from './condition/condition.module';
 import { ThreadModule } from './thread/thread.module';
 import { MessageModule } from './message/message.module';
 import { TagModule } from './tag/tag.module';
+import { HashtagModule } from './hashtag/hashtag.module';
 import { ReportModule } from './report/report.module';
 import { GrowthModule } from './growth/growth.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -24,7 +25,7 @@ import { RecommendationModule } from './recommendation/recommendation.module';
 import { DemoModule } from './demo/demo.module';
 
 @Module({
-  imports: [PrismaModule, MeasurementsModule, UserModule, ChildModule, VaccineModule, DiseaseModule, CheckListItemModule, MedicineModule, EventModule, ConditionModule, ThreadModule, MessageModule, TagModule, ReportModule, GrowthModule, NotificationsModule, ScheduleModule.forRoot(), NotificationsModule, EventEmitterModule.forRoot(), AdminModule, RecommendationModule, DemoModule],
+  imports: [PrismaModule, MeasurementsModule, UserModule, ChildModule, VaccineModule, DiseaseModule, CheckListItemModule, MedicineModule, EventModule, ConditionModule, ThreadModule, MessageModule, TagModule, HashtagModule, ReportModule, GrowthModule, NotificationsModule, ScheduleModule.forRoot(), NotificationsModule, EventEmitterModule.forRoot(), AdminModule, RecommendationModule, DemoModule],
   controllers: [AppController],
   providers: [AppService],
 })

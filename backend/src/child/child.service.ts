@@ -5,6 +5,9 @@ import { PrismaService } from 'prisma/prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ChildCreatedEvent } from './entities/child-created.events';
 
+// Marca las enfermedades graves / antecedentes dentro de la tabla Disease
+export const SERIOUS_DISEASE_DESCRIPTION = 'Enfermedad grave / antecedente';
+
 
 @Injectable()
 export class ChildService {
@@ -34,11 +37,15 @@ export class ChildService {
             }
             : undefined,
 
-        diseases: createChildDto.diseases?.length
+        diseases: createChildDto.diseases?.length || createChildDto.seriousDiseases?.length
           ? {
-            create: createChildDto.diseases.map(name => ({
-              name
-            })),
+            create: [
+              ...(createChildDto.diseases ?? []).map((name) => ({ name: name.trim() })),
+              ...(createChildDto.seriousDiseases ?? []).map((name) => ({
+                name: name.trim(),
+                description: SERIOUS_DISEASE_DESCRIPTION,
+              })),
+            ],
           }
           : undefined,
 

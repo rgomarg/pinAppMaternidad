@@ -4,14 +4,15 @@ import {
   Text, 
   TouchableOpacity, 
   TextInput, 
-  Modal, 
-  KeyboardAvoidingView, 
+  KeyboardAvoidingView,  
   Platform,
   ScrollView,
   Alert,
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ScaledModal } from './TabletViewport';
+import ModalBackdrop from './ModalBackdrop';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { API_URL } from '../api/config';
 import { COLORS, SHADOWS } from '../theme';
@@ -177,8 +178,10 @@ export default function ActualizarPesoModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <ScaledModal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/40">
+        {/* Tocar fuera del formulario lo cierra, igual que Cancelar (no mientras se guarda) */}
+        <ModalBackdrop onPress={onClose} disabled={guardando} />
         <KeyboardAvoidingView 
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className="overflow-hidden rounded-t-[32px] pt-6 pb-8 px-6 max-h-[92%]"
@@ -339,6 +342,6 @@ export default function ActualizarPesoModal({
 
         </KeyboardAvoidingView>
       </View>
-    </Modal>
+    </ScaledModal>
   );
 }

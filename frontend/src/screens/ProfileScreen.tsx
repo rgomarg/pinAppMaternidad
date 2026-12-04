@@ -217,15 +217,15 @@ export default function ProfileScreen() {
         style={{ paddingTop: insets.top + 20 }}
         className="flex-row items-center justify-between px-6 pb-3"
       >
-        <Pressable onPress={cancel} className="w-20" accessibilityRole="button" accessibilityLabel="Volver sin guardar">
-          <Text className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
+        <Pressable onPress={cancel} className="flex-1 items-start" accessibilityRole="button" accessibilityLabel="Volver sin guardar">
+          <Text numberOfLines={1} className="font-figtree text-[16px] text-nanny-text">Cancelar</Text>
         </Pressable>
         {/* 5 toques seguidos abren el panel oculto de desarrolladores (reinicio de roles de la demo) */}
-        <Pressable onPress={onTitlePress} accessible={false}>
-          <Text className="font-figtree-medium text-[22px] text-nanny-text">Mi perfil</Text>
+        <Pressable onPress={onTitlePress} accessible={false} className="mx-2">
+          <Text numberOfLines={1} className="font-figtree-medium text-[22px] text-nanny-text">Mi perfil</Text>
         </Pressable>
-        <Pressable onPress={save} disabled={saving || !form} className="w-20 items-end" accessibilityRole="button">
-          {saving ? <ActivityIndicator size="small" color={BLUE} /> : <Text className="font-figtree-medium text-[16px] text-nanny-text">Guardar</Text>}
+        <Pressable onPress={save} disabled={saving || !form} className="flex-1 items-end" accessibilityRole="button">
+          {saving ? <ActivityIndicator size="small" color={BLUE} /> : <Text numberOfLines={1} className="font-figtree-medium text-[16px] text-nanny-text">Guardar</Text>}
         </Pressable>
       </View>
 

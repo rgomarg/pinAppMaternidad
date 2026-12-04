@@ -4,7 +4,6 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   type ScrollViewInstance,
@@ -48,6 +47,7 @@ import HealthHistory, { HealthHistoryLocked } from '../components/HealthHistory'
 import { COLORS, SHADOWS } from '../theme';
 import ScreenBackground from '../components/ScreenBackground';
 import HeroHeader from '../components/HeroHeader';
+import { ScaledModal } from '../components/TabletViewport';
 import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
 import { CollapseResetContext, PAGE, ShowMoreButton, useVisibleCount } from '../components/ShowMore';
 
@@ -176,9 +176,16 @@ function Header({
           </View>
         )}
       </TouchableOpacity>
-      <Text style={{ color: palette.text }} className="flex-1 text-center font-figtree-medium text-[22px]" numberOfLines={1}>
-        {title}
-      </Text>
+      <View className="flex-1 items-center">
+        {title.startsWith('Editar ') ? (
+          <>
+            <Text style={{ color: palette.text }} className="font-figtree-medium text-[18px]">Editar</Text>
+            <Text style={{ color: palette.text }} className="font-figtree-medium text-[18px]">{title.slice('Editar '.length)}</Text>
+          </>
+        ) : (
+          <Text style={{ color: palette.text }} className="font-figtree-medium text-[22px]">{title}</Text>
+        )}
+      </View>
       <View className="min-w-[96px] items-end">{action}</View>
     </View>
   );
@@ -681,7 +688,7 @@ function Section({
 }
 
 // Tres puntos de una fila: abre la confirmación para eliminarla
-function RowMoreButton({ onPress, label }: { onPress: () => void; label: string }) {
+function RowMoreButton({ onPress, label, icon = 'ellipsis-vertical' }: { onPress: () => void; label: string; icon?: React.ComponentProps<typeof Ionicons>['name'] }) {
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -690,7 +697,7 @@ function RowMoreButton({ onPress, label }: { onPress: () => void; label: string 
       accessibilityLabel={label}
       className="ml-2 h-8 w-7 items-center justify-center self-center"
     >
-      <Ionicons name="ellipsis-vertical" size={20} color={palette.muted} />
+      <Ionicons name={icon} size={20} color={palette.muted} />
     </TouchableOpacity>
   );
 }
@@ -700,6 +707,7 @@ function RowCard({
   onPress,
   onMore,
   moreLabel = 'Más opciones',
+  moreIcon,
   disabled,
   accessibilityLabel,
   children,
@@ -708,6 +716,7 @@ function RowCard({
   onPress?: () => void;
   onMore?: () => void;
   moreLabel?: string;
+  moreIcon?: React.ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
   accessibilityLabel?: string;
   children: React.ReactNode;
@@ -724,7 +733,7 @@ function RowCard({
       style={[SHADOWS.card, { minHeight: 70 }]}
     >
       <View className="flex-1 flex-row items-center">{children}</View>
-      {onMore && !disabled && <RowMoreButton onPress={onMore} label={moreLabel} />}
+      {onMore && !disabled && <RowMoreButton onPress={onMore} label={moreLabel} icon={moreIcon} />}
     </TouchableOpacity>
   );
 }
@@ -941,7 +950,7 @@ function ScanQrScreen() {
 
   return (
     <Shell>
-      <Modal
+      <ScaledModal
         visible={cameraModalVisible}
         animationType="slide"
         onRequestClose={() => setCameraModalVisible(false)}
@@ -977,7 +986,7 @@ function ScanQrScreen() {
             </View>
           </View>
         </View>
-      </Modal>
+      </ScaledModal>
 
       <View className="flex-row items-center justify-between px-6 pb-3 pt-5">
         <TouchableOpacity
@@ -1162,6 +1171,7 @@ function ChildProfileScreen() {
         onPress={() => editItem('AddAllergy', allergy)}
         onMore={askDelete(allergy.name, deleteAllergyRecord(data, allergy.name))}
         moreLabel={`Eliminar alergia ${allergy.name}`}
+        moreIcon="trash-outline"
         accessibilityLabel={`Alergia ${allergy.name}, gravedad ${allergy.severity}`}
       >
         <View style={{ backgroundColor: severity.bg }} className="mr-4 rounded-full px-2.5 py-1">
@@ -1192,6 +1202,7 @@ function ChildProfileScreen() {
         onPress={() => editItem('AddVaccine', vaccine)}
         onMore={askDelete(vaccine.name, deleteRecord('vaccine', vaccine.id))}
         moreLabel={`Eliminar vacuna ${vaccine.name}`}
+        moreIcon="trash-outline"
       >
         <View
           style={{ backgroundColor: done ? VACCINE_DONE : VACCINE_PENDING }}
@@ -1224,6 +1235,7 @@ function ChildProfileScreen() {
         onPress={() => editItem('AddCondition', disease)}
         onMore={askDelete(disease.name, deleteRecord('disease', disease.id))}
         moreLabel={`Eliminar condición ${disease.name}`}
+        moreIcon="trash-outline"
       >
         <View className="flex-1">
           <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{disease.name}</Text>
@@ -1247,6 +1259,7 @@ function ChildProfileScreen() {
           disabled={isShared}
           onMore={askDelete(title, deleteRecord('condition', condition.id))}
           moreLabel={`Eliminar condición ${title}`}
+          moreIcon="trash-outline"
         >
           <View className="flex-1">
             <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{title}</Text>
@@ -1296,6 +1309,7 @@ function ChildProfileScreen() {
             <RowMoreButton
               onPress={askDelete(medicine.name, deleteRecord('medicine', medicine.id))}
               label={`Eliminar medicamento ${medicine.name}`}
+              icon="trash-outline"
             />
           )}
         </View>
@@ -1337,20 +1351,10 @@ function ChildProfileScreen() {
         />
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 48 }}>
           {/* Tarjeta del menor */}
-          <View className="mb-8 flex-row items-center rounded-[28px] bg-nanny-card px-5 py-5" style={SHADOWS.card}>
+          <TouchableOpacity onPress={editChild} disabled={isShared} activeOpacity={0.75} accessibilityRole={isShared ? undefined : 'button'} accessibilityLabel={isShared ? fullName : `Editar a ${fullName}`} className="mb-8 flex-row items-center rounded-[28px] bg-nanny-card px-5 py-5" style={SHADOWS.card}>
             <Avatar child={data} size={92} ringColor={null} />
             <View className="ml-6 flex-1">
-              {/* El nombre abre la edición del menor (las fichas compartidas son de solo lectura) */}
-              <TouchableOpacity
-                onPress={editChild}
-                disabled={isShared}
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }}
-                accessibilityRole={isShared ? undefined : 'button'}
-                accessibilityLabel={isShared ? fullName : `Editar a ${fullName}`}
-              >
-                <Text style={{ color: palette.text }} className="font-figtree-medium text-[24px]">{fullName}</Text>
-              </TouchableOpacity>
+              <Text style={{ color: palette.text }} className="font-figtree-medium text-[24px]">{fullName}</Text>
               <Text style={{ color: palette.muted }} className="mt-0.5 font-figtree text-[14px]">
                 {getAge(data.birthDate)} años · {formatDayLong(data.birthDate)}
               </Text>
@@ -1371,7 +1375,7 @@ function ChildProfileScreen() {
                 )}
               </View>
             </View>
-          </View>
+          </TouchableOpacity>
 
           <Section title="Alergias" count={allergies.length} onAdd={isShared ? undefined : () => openForm('AddAllergy')} items={allergyRows} />
           <Section
@@ -1541,9 +1545,16 @@ function FormHeader({
       <TouchableOpacity onPress={onCancel} className="min-w-[100px]" accessibilityRole="button">
         <Text style={{ color: palette.text }} className="font-figtree text-[16px]">Cancelar</Text>
       </TouchableOpacity>
-      <Text style={{ color: palette.text }} className="flex-1 text-center font-figtree-medium text-[22px]" numberOfLines={1}>
-        {title}
-      </Text>
+      <View className="flex-1 items-center justify-center">
+        {title.startsWith('Editar ') ? (
+          <>
+            <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">Editar</Text>
+            <Text style={{ color: palette.text }} className="font-figtree-medium text-[16px]">{title.slice(7)}</Text>
+          </>
+        ) : (
+          <Text style={{ color: palette.text }} className="font-figtree-medium text-[20px]">{title}</Text>
+        )}
+      </View>
       <View className="min-w-[100px] flex-row items-center justify-end">
         {onDelete && (
           <TouchableOpacity
@@ -1685,7 +1696,6 @@ function AddVaccineScreen() {
       onSave={save}
       saving={saving}
       dirty={dirty}
-      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteRecord('vaccine', item.id), () => navigation.goBack()) : undefined}
     >
       <Field label="Nombre *" placeholder="Ej. Triple vírica" value={name} onChangeText={setName} />
       <Text style={{ color: palette.text }} className="mb-3 font-figtree-medium text-[17px]">Estado *</Text>
@@ -1764,7 +1774,6 @@ function AddAllergyScreen() {
       onSave={save}
       saving={saving}
       dirty={dirty}
-      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteAllergyRecord(child, item.name), () => navigation.goBack()) : undefined}
     >
       <Field label="Nombre *" placeholder="Ej. Frutos secos" value={name} onChangeText={setName} />
       <Text style={{ color: palette.text }} className="mb-3 font-figtree-medium text-[17px]">Gravedad *</Text>
@@ -1835,7 +1844,6 @@ function AddConditionScreen() {
       onSave={save}
       saving={saving}
       dirty={dirty}
-      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteRecord('disease', item.id), () => navigation.goBack()) : undefined}
     >
       <Field label="Nombre *" placeholder="Ej. Asma leve" value={name} onChangeText={setName} />
       <DateField label="Fecha de diagnóstico *" value={date} onChange={setDate} />
@@ -1898,7 +1906,6 @@ function AddMedicineScreen() {
       onSave={save}
       saving={saving}
       dirty={dirty}
-      onDelete={item ? () => confirmDeleteFromForm(item.name, deleteRecord('medicine', item.id), () => navigation.goBack()) : undefined}
     >
       <Field label="Nombre del medicamento *" placeholder="Ej. Loratadina 5 mg" value={name} onChangeText={setName} />
       <View className="flex-row gap-3">

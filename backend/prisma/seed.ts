@@ -14,6 +14,7 @@ import {
 import { WHO_LMS } from '../src/growth/who-lms.data';
 import { DAYS_PER_MONTH, lmsAt, valueFromZ } from '../src/growth/lms';
 import { DEFAULT_VACCINE_SCHEDULE } from '../src/vaccine/constants/vaccine-schedule.constant';
+import { extractHashtags } from '../src/hashtag/hashtag.util';
 
 const prisma = new PrismaClient();
 
@@ -25,6 +26,7 @@ async function main() {
   await prisma.message.deleteMany();
   await prisma.thread.deleteMany();
   await prisma.tag.deleteMany();
+  await prisma.hashtag.deleteMany();
   await prisma.medicine.deleteMany();
   await prisma.condition.deleteMany();
   await prisma.event.deleteMany();
@@ -615,7 +617,7 @@ async function main() {
     data: {
       title: 'Mi bebé de 3 semanas no duerme más de 2 horas seguidas',
       content:
-        'Hola a todos. Sofía tiene 3 semanas y estamos agotados. Solo quiere pecho y se despierta en cuanto la dejamos en la cuna. ¿Es normal?',
+        'Hola a todos. Sofía tiene 3 semanas y estamos agotados. Solo quiere pecho y se despierta en cuanto la dejamos en la cuna. ¿Es normal? #recienNacido #colecho',
       ownerId: carlos.id,
       tags: { connect: [{ id: tagSueno.id }, { id: tagLactancia.id }] },
     },
@@ -656,7 +658,7 @@ async function main() {
     data: {
       title: '¿Miedo a empezar con el BLW (Baby Led Weaning)?',
       content:
-        'Leo va a cumplir 6 meses y su pediatra nos ha recomendado empezar con trozos, pero me da pánico que se atragante. ¿Experiencias?',
+        'Leo va a cumplir 6 meses y su pediatra nos ha recomendado empezar con trozos, pero me da pánico que se atragante. ¿Experiencias? #BLW #atragantamiento',
       ownerId: laura.id,
       tags: { connect: [{ id: tagNutricion.id }, { id: tagDesarrollo.id }] },
     },
@@ -677,7 +679,7 @@ async function main() {
     data: {
       title: 'Le doy infusiones de anís a mi bebé de 1 mes para los cólicos',
       content:
-        'A mí me funciona genial, le hago una botellita de anís estrellado y duerme toda la noche del tirón.',
+        'A mí me funciona genial, le hago una botellita de anís estrellado y duerme toda la noche del tirón. #cólicos',
       ownerId: carlos.id,
       tags: { connect: [{ id: tagSalud.id }] },
     },
@@ -702,7 +704,7 @@ async function main() {
         'Martina tiene 19 meses y en septiembre empieza la guardería por primera vez. Yo vuelvo a trabajar a jornada completa y estoy muy nerviosa: ' +
         'me han dicho que la adaptación puede durar semanas, que se ponen malos cada dos por tres y que lloran muchísimo al dejarlos. ' +
         '¿Cómo fue la adaptación de vuestros peques? ¿Qué os ayudó? ¿Os despedíais o os ibais sin que os vieran? ' +
-        'Y lo de los virus, ¿cómo lo organizasteis con el trabajo? Cualquier consejo es bienvenido.',
+        'Y lo de los virus, ¿cómo lo organizasteis con el trabajo? Cualquier consejo es bienvenido. #guarderia #adaptacion #conciliacion',
       ownerId: sofia.id,
       tags: { connect: [{ id: tagDesarrollo.id }, { id: tagSalud.id }] },
     },
@@ -1909,7 +1911,7 @@ async function main() {
   const hiloComida = await crearHilo(
     ireneU,
     'Mi hijo de 3 años no quiere comer verdura, ¿trucos?',
-    'Lleva meses rechazando cualquier verdura. Nos da miedo que no coma bien. ¿Qué os ha funcionado?',
+    'Lleva meses rechazando cualquier verdura. Nos da miedo que no coma bien. ¿Qué os ha funcionado? #verduras #comidas',
     '2026-11-20',
     [tagNutricion, tagDesarrollo],
   );
@@ -1935,7 +1937,7 @@ async function main() {
   const hiloMiedo = await crearHilo(
     javierU,
     'Hijo de 6 años con miedo a la oscuridad, ¿cómo lo habéis manejado?',
-    'Desde hace un mes no quiere dormir solo. Hemos probado de todo y no sabemos qué más hacer.',
+    'Desde hace un mes no quiere dormir solo. Hemos probado de todo y no sabemos qué más hacer. #miedos #dormirSolo',
     '2026-11-12',
     [tagEmociones],
   );
@@ -1953,7 +1955,7 @@ async function main() {
   const hiloFiebre = await crearHilo(
     neraU,
     'Guía rápida: cuándo consultar la fiebre en niños',
-    'Resumen de signos de alarma y cuándo acudir al pediatra. No sustituye la consulta médica.',
+    'Resumen de signos de alarma y cuándo acudir al pediatra. No sustituye la consulta médica. #fiebre',
     '2026-10-28',
     [tagSalud, tagCrecimiento],
   );
@@ -1972,7 +1974,7 @@ async function main() {
   const hiloAlergias = await crearHilo(
     rocioU,
     'Alergia al huevo: ¿cómo lo manejáis en el colegio?',
-    'Mi hijo tiene alergia al huevo y empieza el comedor el próximo curso. ¿Qué pedisteis al centro?',
+    'Mi hijo tiene alergia al huevo y empieza el comedor el próximo curso. ¿Qué pedisteis al centro? #alergias #comedor',
     '2026-11-03',
     [tagAlergias, tagEscolar],
   );
@@ -1984,7 +1986,7 @@ async function main() {
   const hiloMochila = await crearHilo(
     tomasU,
     'Empezar la guardería en enero: ¿qué llevar en la mochila?',
-    'Mi hija entra en enero y no sé qué poner en la lista. ¿Algún imprescindible?',
+    'Mi hija entra en enero y no sé qué poner en la lista. ¿Algún imprescindible? #guarderia',
     '2026-11-18',
     [tagEscolar],
   );
@@ -1996,7 +1998,7 @@ async function main() {
   const hiloVacunas2026 = await crearHilo(
     andresU,
     'Preguntas sobre el calendario de vacunas de este invierno',
-    'Hilo abierto para resolver dudas sobre la gripe, la varicela y los refuerzos de este curso.',
+    'Hilo abierto para resolver dudas sobre la gripe, la varicela y los refuerzos de este curso. #vacunas #gripe',
     '2026-11-10',
     [tagVacunas],
   );
@@ -2009,7 +2011,7 @@ async function main() {
   const hiloDespertares = await crearHilo(
     ireneU,
     'Mi peque de 2 años se despierta cada noche, ¿es normal?',
-    'Desde hace dos semanas se despierta a las 3 de la mañana y llora. ¿Pasa a más familias?',
+    'Desde hace dos semanas se despierta a las 3 de la mañana y llora. ¿Pasa a más familias? #despertares #sueño',
     '2026-11-24',
     [tagEmociones],
   );
@@ -2021,7 +2023,7 @@ async function main() {
   const hiloFeria = await crearHilo(
     tomasU,
     '¿Cómo organizáis la Navidad con niños pequeños y la feria del cole?',
-    'Con la feria el 17 y las cenas de Navidad no damos abasto. Qué horarios os funcionan.',
+    'Con la feria el 17 y las cenas de Navidad no damos abasto. Qué horarios os funcionan. #navidad #conciliacion',
     '2026-11-27',
     [tagEscolar],
   );
@@ -2032,7 +2034,7 @@ async function main() {
   const hiloRemedios = await crearHilo(
     javierU,
     'Remedios caseros para calmar el llanto de los bebés',
-    'Recopilo lo que os ha funcionado en casa para los cólicos y el llanto.',
+    'Recopilo lo que os ha funcionado en casa para los cólicos y el llanto. #cólicos #llanto',
     '2026-11-29',
     [tagEmociones],
   );
@@ -3564,6 +3566,20 @@ async function main() {
       },
     ],
   });
+
+  // ------------------------------------------------------
+  // HASHTAGS DEL FORO: se sacan del texto de cada hilo, igual que al publicar desde la app
+  // ------------------------------------------------------
+  const hilosConTexto = await prisma.thread.findMany({ select: { id: true, content: true } });
+  for (const hilo of hilosConTexto) {
+    const hashtags = extractHashtags(hilo.content);
+    if (!hashtags.length) continue;
+    await prisma.hashtag.createMany({ data: hashtags.map((name) => ({ name })), skipDuplicates: true });
+    await prisma.thread.update({
+      where: { id: hilo.id },
+      data: { hashtags: { connect: hashtags.map((name) => ({ name })) } },
+    });
+  }
 
   console.log('✅ Base de datos sembrada con éxito. ¡Lista para pruebas!');
 }

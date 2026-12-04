@@ -16,6 +16,7 @@ import { forumApi, type Tag } from '../../api/forum';
 import { useFamilySelection } from '../../context/FamilySelectionContext';
 import TagChips from '../../components/foro/TagChips';
 import ScreenBackground from '../../components/ScreenBackground';
+import { extractHashtags, MAX_HASHTAGS_PER_THREAD } from '../../utils/hashtags';
 
 // Mismos límites que CreateThreadDto en el backend
 const MAX_TITLE = 150;
@@ -47,6 +48,8 @@ export default function NewThreadScreen() {
     tags: tagIds.length > 0 ? null : 'Debes seleccionar al menos una etiqueta',
   };
   const isValid = !errors.title && !errors.content && !errors.tags;
+  // Vista previa de los hashtags que se guardarán (los escribe el usuario en el mensaje con #)
+  const hashtags = extractHashtags(content);
 
   const publish = async () => {
     setSubmitted(true);
@@ -112,15 +115,31 @@ export default function NewThreadScreen() {
           value={content}
           onChangeText={setContent}
           maxLength={MAX_CONTENT}
-          placeholder="Cuenta tu situación con el detalle que quieras"
+          placeholder="Cuenta tu situación con el detalle que quieras. Puedes añadir #hashtags"
           placeholderTextColor="#9E9EA3"
           multiline
           textAlignVertical="top"
           style={{ minHeight: 160 }}
           className="mb-1 rounded-[24px] bg-white px-5 py-4 font-figtree text-[16px] text-nanny-text shadow-sm"
         />
-        <View className="mb-5 flex-row">
-          <FieldError message={submitted ? errors.content : null} />
+        <View className="mb-5">
+          <View className="flex-row">
+            <FieldError message={submitted ? errors.content : null} />
+          </View>
+          {hashtags.length > 0 ? (
+            <View className="mt-1 flex-row flex-wrap items-center gap-2">
+              <Text className="font-figtree text-caption text-nanny-muted">Hashtags:</Text>
+              {hashtags.map((name) => (
+                <View key={name} className="rounded-full bg-nanny-soft px-2.5 py-0.5">
+                  <Text className="font-figtree text-[12px] text-nanny-primary-dark">#{name}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text className="font-figtree text-caption text-nanny-subtle">
+              Escribe #palabra en el mensaje para que otras familias encuentren tu hilo (máx. {MAX_HASHTAGS_PER_THREAD}).
+            </Text>
+          )}
         </View>
 
         <Text className="mb-3 font-figtree-medium text-[17px] text-nanny-text">Etiquetas *</Text>

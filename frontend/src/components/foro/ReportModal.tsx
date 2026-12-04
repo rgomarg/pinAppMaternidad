@@ -3,7 +3,6 @@ import {
     ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
-    Modal,
     Platform,
     Text,
     TextInput,
@@ -12,6 +11,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { forumApi } from "../../api/forum";
+import { ScaledModal } from "../TabletViewport";
+import ModalBackdrop from "../ModalBackdrop";
 
 type Props = {
     visible: boolean;
@@ -69,7 +70,7 @@ export default function ReportModal({
     };
 
     return (
-        <Modal
+        <ScaledModal
             visible={visible}
             transparent
             animationType="fade"
@@ -84,6 +85,7 @@ export default function ReportModal({
                     padding: 24,
                 }}
             >
+                <ModalBackdrop onPress={close} disabled={sending} />
                 <View className="rounded-3xl bg-nanny-bg p-5">
                     <View className="mb-4 flex-row items-center">
                         <Ionicons name="flag-outline" size={22} color="#cc7a66" />
@@ -128,6 +130,6 @@ export default function ReportModal({
                     </View>
                 </View>
             </KeyboardAvoidingView>
-        </Modal>
+        </ScaledModal>
     );
 }
