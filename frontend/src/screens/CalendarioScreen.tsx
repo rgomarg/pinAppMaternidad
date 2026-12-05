@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,9 @@ import {
   NOTIFICATION_PERMISSION_REQUIRED_MESSAGE,
 } from '../services/notificationService';
 import ScreenBackground from '../components/ScreenBackground';
+import SwipeableEntry from '../components/SwipeableEntry';
+import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { confirmDeleteEntry } from '../services/calendarEntries';
 import HeroHeader from '../components/HeroHeader';
 import { getPenguinAvatar, PenguinAvatarArt } from '../components/PenguinAvatar';
 import { COLORS, SHADOWS, TYPOGRAPHY } from '../theme';
@@ -216,6 +219,23 @@ export default function CalendarioScreen() {
     };
   }, [userId]);
 
+  // Al borrar desde la lista se vuelve a pedir el mes
+  const [reloadKey, setReloadKey] = useState(0);
+  const openRow = useRef<SwipeableMethods | null>(null);
+
+  const editEntry = (event: CalendarEvent) =>
+    navigation.navigate('CrearEvento', { userId, selectedDate, editId: event.id });
+
+  const deleteCalendarEntry = (event: CalendarEvent) =>
+    confirmDeleteEntry({
+      id: event.id,
+      title: event.title,
+      startDate: event.startDate,
+      selectedDate,
+      userId,
+      onDone: () => setReloadKey((key) => key + 1),
+    });
+
    useFocusEffect(
     useCallback(() => {
     let cancelled = false;
@@ -277,7 +297,7 @@ export default function CalendarioScreen() {
     return () => {
       cancelled = true;
     };
-  }, [userId, visibleMonth]));
+  }, [userId, visibleMonth, reloadKey]));
 
   const eventsForSelectedChild = useMemo(() => {
     return events
@@ -644,51 +664,25 @@ export default function CalendarioScreen() {
               {userId ? 'No hay eventos para este día.' : 'Selecciona un usuario para consultar sus eventos.'}
             </Text>
           ) : (
-            eventsForSelectedChild.map((event) => {
+            <>
+            <View className="mt-2 flex-row items-center">
+              <Ionicons name="swap-horizontal-outline" size={14} color={COLORS.muted} />
+              <Text className="ml-1.5 text-caption text-nanny-muted">Desliza a la derecha para editar o eliminar</Text>
+            </View>
+            {eventsForSelectedChild.map((event) => {
               const visuals = getEventVisuals(event.type);
               const timeStr = formatEventTime(event.date);
               const isToggling = togglingEventId === event.id;
               const hasNotification = !!event.notification;
 
               return (
-                <View key={event.id} className="mt-4 flex-row items-center">
-                  {/* Tarjeta del evento (a la izquierda): blanca; el color del tipo va en el título */}
-                  <View
-                    className="flex-1 rounded-2xl border border-nanny-border bg-white px-4 py-3.5"
-                  >
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center flex-1 mr-2">
-                        <Ionicons name={visuals.icon} size={18} color={visuals.color} />
-                        <Text
-                          numberOfLines={1}
-                          style={{ color: visuals.color }}
-                          className="ml-2 text-body font-semibold"
-                        >
-                          {event.child?.name ?? 'Hijo'} • {visuals.badge}
-                        </Text>
-                      </View>
-                      <View className={`flex-row items-center rounded-full ${visuals.bg} px-2.5 py-0.5`}>
-                        <Ionicons
-                          name="time-outline"
-                          size={13}
-                          color={visuals.color}
-                          style={{ marginRight: 4 }}
-                        />
-                        <Text style={{ color: visuals.color }} className="text-caption font-semibold">
-                          {timeStr}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text className="mt-2 text-body font-semibold text-nanny-text">
-                      {event.title}
-                    </Text>
-                    {!!event.description && (
-                      <Text className="mt-1 text-body text-nanny-muted">{event.description}</Text>
-                    )}
-                  </View>
-
-                  {/* Botón de campanica a la derecha de la tarjeta */}
-                  {event.type !== 'CONDITION' && <TouchableOpacity
+                <SwipeableEntry
+                  key={event.id}
+                  openRow={openRow}
+                  onEdit={() => editEntry(event)}
+                  onDelete={() => deleteCalendarEntry(event)}
+                  // Botón de campanica a la derecha de la tarjeta
+                  trailing={event.type !== 'CONDITION' && <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => handleToggleNotification(event)}
                     disabled={isToggling}
@@ -725,9 +719,48 @@ export default function CalendarioScreen() {
                       />
                     )}
                   </TouchableOpacity>}
-                </View>
+                >
+                  {/* Tarjeta del evento (a la izquierda): blanca; el color del tipo va en el título */}
+                  <Pressable
+                    onPress={() => editEntry(event)}
+                    className="flex-1 rounded-2xl border border-nanny-border bg-white px-4 py-3.5 active:opacity-80"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Editar ${event.title}`}
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <View className="flex-row items-center flex-1 mr-2">
+                        <Ionicons name={visuals.icon} size={18} color={visuals.color} />
+                        <Text
+                          numberOfLines={1}
+                          style={{ color: visuals.color }}
+                          className="ml-2 text-body font-semibold"
+                        >
+                          {event.child?.name ?? 'Hijo'} • {visuals.badge}
+                        </Text>
+                      </View>
+                      <View className={`flex-row items-center rounded-full ${visuals.bg} px-2.5 py-0.5`}>
+                        <Ionicons
+                          name="time-outline"
+                          size={13}
+                          color={visuals.color}
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text style={{ color: visuals.color }} className="text-caption font-semibold">
+                          {timeStr}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text className="mt-2 text-body font-semibold text-nanny-text">
+                      {event.title}
+                    </Text>
+                    {!!event.description && (
+                      <Text className="mt-1 text-body text-nanny-muted">{event.description}</Text>
+                    )}
+                  </Pressable>
+                </SwipeableEntry>
               );
-            })
+            })}
+            </>
           )}
         </View>
         </View>

@@ -1,4 +1,5 @@
 import './global.css';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
@@ -170,14 +171,17 @@ export default function App() {
 
   return (
     // El provider envuelve todo el navegador para que las pantallas del Stack (p. ej. MejorarPlan) accedan al usuario seleccionado
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <TabletViewport backgroundColor={COLORS.surface}>
-        <AppSessionProvider>
-          <FamilySelectionProvider>
-            <RootNavigator />
-          </FamilySelectionProvider>
-        </AppSessionProvider>
-      </TabletViewport>
-    </SafeAreaProvider>
+    // Necesario para los gestos de deslizar (react-native-gesture-handler)
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <TabletViewport backgroundColor={COLORS.surface}>
+          <AppSessionProvider>
+            <FamilySelectionProvider>
+              <RootNavigator />
+            </FamilySelectionProvider>
+          </AppSessionProvider>
+        </TabletViewport>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
