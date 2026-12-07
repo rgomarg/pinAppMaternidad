@@ -79,6 +79,8 @@ export default function AdminPanelScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const initialTab: Tab | undefined = route.params?.tab;
+  // Abierto desde un acceso rápido del Inicio: "volver" regresa al Inicio en lugar de al foro
+  const fromHome = route.params?.from === 'home';
   const { selectedUserId } = useFamilySelection();
   const [tab, setTab] = useState<Tab>(initialTab ?? 'threads');
   const [search, setSearch] = useState('');
@@ -97,7 +99,17 @@ export default function AdminPanelScreen() {
   // Accesos directos desde el inicio del admin (abren el panel en una pestaña concreta)
   useEffect(() => {
     if (initialTab) setTab(initialTab);
-  }, [initialTab]);
+    // openedAt cambia en cada pulsación, así se reaplica la pestaña aunque sea la misma de antes
+  }, [initialTab, route.params?.openedAt]);
+
+  const goBack = () => {
+    if (fromHome) {
+      navigation.popToTop();
+      navigation.navigate('Datos');
+    } else {
+      navigation.goBack();
+    }
+  };
 
   // Espera a que el admin deje de escribir para no lanzar una búsqueda por tecla
   useEffect(() => {
@@ -264,13 +276,13 @@ export default function AdminPanelScreen() {
       <ScreenBackground />
       <View className="px-6 pb-3 pt-5">
         <TouchableOpacity
-          onPress={() => navigation.goBack()}
+          onPress={goBack}
           className="mb-2 flex-row items-center"
           accessibilityRole="button"
-          accessibilityLabel="Volver al foro"
+          accessibilityLabel={fromHome ? 'Volver al inicio' : 'Volver al foro'}
         >
           <Ionicons name="chevron-back" size={20} color={COLORS.text} />
-          <Text className="font-figtree ml-1 text-[16px] text-nanny-text">Foro</Text>
+          <Text className="font-figtree ml-1 text-[16px] text-nanny-text">{fromHome ? 'Inicio' : 'Foro'}</Text>
         </TouchableOpacity>
         <Text className="mb-5 mt-2 font-figtree-medium text-[34px] leading-[40px] text-nanny-text">Moderación</Text>
 
