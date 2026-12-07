@@ -58,7 +58,7 @@ const STATUS_BADGE: Record<ThreadStatus | UserStatus, { label: string; className
   DELETED: { label: 'Eliminado', className: 'bg-nanny-red/15', textClassName: 'text-nanny-red' },
   BLOCKED: { label: 'Bloqueado', className: 'bg-nanny-red/15', textClassName: 'text-nanny-red' },
   AUTHOR_BLOCKED: { label: 'Bloqueado (autor)', className: 'bg-nanny-red/15', textClassName: 'text-nanny-red' },
-  HIDDEN: { label: 'Oculto por reporte', className: 'bg-nanny-card', textClassName: 'text-nanny-muted' },
+  HIDDEN: { label: 'Oculto por reporte', className: 'bg-nanny-bg', textClassName: 'text-nanny-muted' },
 };
 
 function StatusBadge({ status }: { status: ThreadStatus | UserStatus }) {
@@ -403,14 +403,32 @@ function ActionButton({
   destructive,
   busy,
   onPress,
+  subtle = false,
 }: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   destructive: boolean;
   busy: boolean;
   onPress: () => void;
+  // Variante discreta (sin fondo y más pequeña) para acciones secundarias, como los comentarios
+  subtle?: boolean;
 }) {
-  const color = destructive ? '#cc7a66' : '#46424A';
+  const color = destructive ? COLORS.red : COLORS.primary;
+  if (subtle) {
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        disabled={busy}
+        className="flex-row items-center px-2 py-1"
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={14} color={color} />}
+        <Text className={`ml-1 text-caption font-figtree-medium ${destructive ? 'text-nanny-red' : 'text-nanny-blue'}`}>{label}</Text>
+      </TouchableOpacity>
+    );
+  }
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -557,6 +575,7 @@ function ThreadMessages({ threadId, adminId }: { threadId: number; adminId: numb
                 destructive={!deleted}
                 busy={busyId === message.id}
                 onPress={() => toggleMessage(message)}
+                subtle
               />
             </View>
           </View>
@@ -616,7 +635,7 @@ function UserRow({
 const REPORT_BADGE: Record<ReportStatus, { label: string; className: string; textClassName: string }> = {
   PENDING: { label: 'Pendiente', className: 'bg-nanny-blue/15', textClassName: 'text-nanny-blue' },
   RESOLVED: { label: 'Aceptado', className: 'bg-nanny-red/15', textClassName: 'text-nanny-red' },
-  DISMISSED: { label: 'Rechazado', className: 'bg-nanny-card', textClassName: 'text-nanny-muted' },
+  DISMISSED: { label: 'Rechazado', className: 'bg-nanny-bg', textClassName: 'text-nanny-muted' },
 };
 
 function ReportRow({
@@ -642,7 +661,7 @@ function ReportRow({
           {report.targetType === 'THREAD' ? 'Hilo' : 'Mensaje'}
         </Text>
         {target?.isHidden && (
-          <Text className="rounded-full bg-nanny-card px-2 py-0.5 text-caption font-figtree-semibold text-nanny-muted">Oculto</Text>
+          <Text className="rounded-full bg-nanny-bg px-2 py-0.5 text-caption font-figtree-semibold text-nanny-muted">Oculto</Text>
         )}
         <Text className="font-figtree ml-auto text-caption text-nanny-muted">{timeAgo(report.createdAt)}</Text>
       </View>
