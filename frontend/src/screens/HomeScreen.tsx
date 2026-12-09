@@ -12,6 +12,7 @@ import ActualizarPesoModal from '../components/MeasuramentWeightForm';
 import GrowthChart, { formatMonthYear } from '../components/GrowthChart';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useFamilySelection } from '../context/FamilySelectionContext';
+import { useWelcome } from '../context/AppSessionContext';
 import AdminHome from '../components/admin/AdminHome';
 import type { Role } from '../api/forum';
 import { useGrowth } from '../hooks/useGrowth';
@@ -265,6 +266,7 @@ export default function HomeScreen() {
   const { width: viewportWidth } = useViewport();
   const { fontScale } = useWindowDimensions();
   const { setSelectedUserId, setSelectedUserRole, selectedUserRole, isAdmin } = useFamilySelection();
+  const { openWelcome } = useWelcome();
   const [activeChildId, setActiveChildId] = useState<number | null>(null);
   const [activeUserId, setActiveUserId] = useState<number | null>(null);
   
@@ -1218,7 +1220,20 @@ export default function HomeScreen() {
           <ModalBackdrop onPress={() => setIsUserModalVisible(false)} />
           <View className="bg-white rounded-t-3xl p-6 min-h-[300px]">
             <View className="flex-row justify-between items-center mb-4">
-              <Text className="font-figtree-semibold text-subtitle text-nanny-text">Elegir Usuario</Text>
+              <View className="flex-row items-center gap-2.5">
+                <Text className="font-figtree-semibold text-subtitle text-nanny-text">Elegir Usuario</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setIsUserModalVisible(false);
+                    openWelcome();
+                  }}
+                  className="h-8 w-8 items-center justify-center rounded-full bg-nanny-border"
+                  accessibilityRole="button"
+                  accessibilityLabel="Volver a la pantalla de inicio"
+                >
+                  <Ionicons name="home-outline" size={16} color={COLORS.primary} />
+                </TouchableOpacity>
+              </View>
               <TouchableOpacity onPress={() => setIsUserModalVisible(false)}>
                 <Ionicons name="close" size={24} color="black" />
               </TouchableOpacity>

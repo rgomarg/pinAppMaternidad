@@ -2,7 +2,7 @@ import './global.css';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
 import { Platform, View } from 'react-native';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,9 +15,10 @@ import ChildRegistrationScreen from './src/screens/ChildRegistrationScreen';
 import CrearEventoScreen from './src/screens/CrearEventoScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import MejorarPlanScreen from './src/screens/MejorarPlanScreen';
+import WelcomeScreen from './src/screens/WelcomeScreen';
 import * as Notifications from 'expo-notifications';
 import { FamilySelectionProvider, useFamilySelection } from './src/context/FamilySelectionContext';
-import { AppSessionProvider } from './src/context/AppSessionContext';
+import { AppSessionProvider, useWelcome } from './src/context/AppSessionContext';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { TabletViewport, useViewport } from './src/components/TabletViewport';
 import { COLORS, FONTS } from './src/theme';
@@ -114,26 +115,40 @@ function TabIcon({ name, color }: { name: React.ComponentProps<typeof Ionicons>[
 // Fondo blanco detrás de las esquinas redondeadas del contenido
 const NAV_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: COLORS.surface } };
 
+const navigationRef = createNavigationContainerRef<any>();
+
 function RootNavigator() {
   const { isTablet } = useViewport();
+  const { showWelcome, enterApp } = useWelcome();
+
+  const handleEnterFromWelcome = () => {
+    if (navigationRef.isReady()) {
+      navigationRef.navigate('MainTabs', { screen: 'Datos' });
+    }
+    enterApp();
+  };
+
   return (
-    <NavigationContainer theme={NAV_THEME}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {/* Pestañas principales */}
-        <Stack.Screen name="MainTabs" component={TabNavigator} />
-        {/* Pantalla para añadir un hijo */}
-        <Stack.Screen name="RegistroHijo" component={ChildRegistrationScreen} />
-        {/* Pantalla para crear evento */}
-        <Stack.Screen 
-          name="CrearEvento" 
-          component={CrearEventoScreen} 
-          options={{ presentation: isTablet ? 'card' : 'modal', animation: 'slide_from_bottom' }} // Se abre como modal nativo deslizable
-        />
-        <Stack.Screen name="MiPerfil" component={ProfileScreen} />
-        {/* Mejorar plan a PRO (sin pasarela de pago todavía) */}
-        <Stack.Screen name="MejorarPlan" component={MejorarPlanScreen} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <View style={{ flex: 1 }}>
+      <NavigationContainer ref={navigationRef} theme={NAV_THEME}>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          {/* Pestañas principales */}
+          <Stack.Screen name="MainTabs" component={TabNavigator} />
+          {/* Pantalla para añadir un hijo */}
+          <Stack.Screen name="RegistroHijo" component={ChildRegistrationScreen} />
+          {/* Pantalla para crear evento */}
+          <Stack.Screen 
+            name="CrearEvento" 
+            component={CrearEventoScreen} 
+            options={{ presentation: isTablet ? 'card' : 'modal', animation: 'slide_from_bottom' }} // Se abre como modal nativo deslizable
+          />
+          <Stack.Screen name="MiPerfil" component={ProfileScreen} />
+          {/* Mejorar plan a PRO (sin pasarela de pago todavía) */}
+          <Stack.Screen name="MejorarPlan" component={MejorarPlanScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+      {showWelcome && <WelcomeScreen onEnter={handleEnterFromWelcome} />}
+    </View>
   );
 }
 
