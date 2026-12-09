@@ -289,6 +289,7 @@ export default function HomeScreen() {
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
   const [editingTaskTitle, setEditingTaskTitle] = useState('');
   const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const hasAutoSelectedRef = useRef(false);
 
   // ------------------------------
   // RECOMENDACIONES — estados
@@ -539,6 +540,7 @@ export default function HomeScreen() {
   };
 
   const handleSelectUser = (userId: number, role: Role) => {
+    hasAutoSelectedRef.current = true;
     setActiveUserId(userId);
     setActiveChildId(null);
     setChildren([]);
@@ -564,6 +566,33 @@ export default function HomeScreen() {
 
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+
+  // Al arrancar la app, selecciona automáticamente a Sofía Navarro (PRO)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(`${API_URL}/user`);
+        if (!response.ok) return;
+        const data = await response.json();
+        if (cancelled || !Array.isArray(data)) return;
+        setUsers(data);
+        if (!hasAutoSelectedRef.current) {
+          const sofiaUser = data.find(
+            (u: any) => u.email === 'sofia.pro@example.com' || u.name?.toLowerCase().includes('sofía navarro'),
+          );
+          if (sofiaUser) {
+            handleSelectUser(sofiaUser.id, sofiaUser.role);
+          }
+        }
+      } catch {
+        // Si el backend no responde al iniciar, se podrá elegir manualmente desde el selector
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Otras pestañas (p. ej. Familia) abren el selector de usuarios navegando aquí con openUserPicker
   const openUserPickerRequest = route.params?.openUserPicker;

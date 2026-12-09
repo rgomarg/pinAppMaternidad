@@ -6,7 +6,7 @@ import { COLORS } from '../theme';
 
 /**
  * Pantalla inicial con el fondo degradado de la aplicación, el logo de KORA
- * centrado (al pulsar entra en Datos) y la ilustración de pingüinos abajo.
+ * arriba y el pingüino en el centro; al pulsar cualquiera de los dos entra en Datos.
  */
 export default function WelcomeScreen({ onEnter }: { onEnter: () => void }) {
   const insets = useSafeAreaInsets();
@@ -16,7 +16,7 @@ export default function WelcomeScreen({ onEnter }: { onEnter: () => void }) {
       <ScreenBackground />
       <View
         className="flex-1 items-center justify-center px-8"
-        style={{ paddingTop: insets.top, paddingBottom: 180 }}
+        style={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 88 }}
       >
         <TouchableOpacity
           onPress={onEnter}
@@ -24,6 +24,7 @@ export default function WelcomeScreen({ onEnter }: { onEnter: () => void }) {
           accessibilityRole="button"
           accessibilityLabel="Entrar en la aplicación"
           className="items-center justify-center p-4"
+          style={{ marginBottom: 96 }}
         >
           <Image
             source={require('../../assets/kora-logo.png')}
@@ -32,23 +33,20 @@ export default function WelcomeScreen({ onEnter }: { onEnter: () => void }) {
             accessibilityIgnoresInvertColors
           />
         </TouchableOpacity>
-      </View>
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: insets.bottom + 72,
-          alignItems: 'center',
-        }}
-      >
-        <Image
-          source={require('../../assets/penguin-wave.png')}
-          style={{ width: 210, height: 210 * (354 / 427) }}
-          resizeMode="contain"
-          accessibilityIgnoresInvertColors
-        />
+        <TouchableOpacity
+          onPress={onEnter}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Entrar en la aplicación"
+          className="items-center justify-center p-4"
+        >
+          <Image
+            source={require('../../assets/penguin-wave.png')}
+            style={{ width: 220, height: 220 * (354 / 427) }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        </TouchableOpacity>
       </View>
     </View>
   );

@@ -1372,6 +1372,7 @@ async function main() {
       v(alba.id, 'Refuerzo DTPa (6 años)', '2027-02-16', null, true),
       v(inesN.id, 'Gripe 2026-2027', '2026-12-10', null, true),
       v(martinaN.id, 'Meningococo B (refuerzo)', '2026-12-05', null, true),
+      v(martinaN.id, 'Hepatitis A (1ª dosis)', '2026-12-28', null, true),
       v(hugoN.id, 'Gripe 2026-2027', '2026-12-20', null, true),
     ],
   });
@@ -1390,7 +1391,11 @@ async function main() {
       { childId: alba.id, title: 'Nadar 25 metros sola', isCompleted: true, completedAt: d('2026-07-15') },
       { childId: hugoN.id, title: 'Usar la cuchara sin ayuda', isCompleted: true, completedAt: d('2026-02-14') },
       { childId: hugoN.id, title: 'Dejar el chupete', isCompleted: true, completedAt: d('2026-06-01') },
+      { childId: hugoN.id, title: 'Firmar autorización excursión del 18', isCompleted: true, completedAt: d('2026-12-01') },
       { childId: hugoN.id, title: 'Valoración con el endocrino infantil', isCompleted: false },
+      { childId: hugoN.id, title: 'Comprar disfraz para la función del 21', isCompleted: false },
+      { childId: hugoN.id, title: 'Solicitar día libre para la función del cole', isCompleted: false },
+      { childId: hugoN.id, title: 'Preparar mochila para la excursión del 18', isCompleted: false },
       { childId: martinaN.id, title: 'Adaptación a la guardería', isCompleted: true, completedAt: d('2026-09-01') },
       { childId: martinaN.id, title: 'Revisión de los 2 años', isCompleted: false },
     ],
@@ -1499,7 +1504,9 @@ async function main() {
       { childId: alba.id, tag: [TagCondition.HEADACHE], notes: 'Le duele la cabeza después del colegio', timestamp: d('2026-11-27', '18:00') },
       { childId: inesN.id, tag: [TagCondition.DIZZINESS], notes: 'Se mareó al levantarse de la siesta', timestamp: d('2026-11-25', '16:00') },
       { childId: hugoN.id, tag: [TagCondition.SWOLLEN_GLANDS], desciption: 'Ganglios inflamados en el cuello', timestamp: d('2026-10-02', '18:00') },
+      { childId: hugoN.id, tag: [TagCondition.FEVER, TagCondition.COUGH, TagCondition.RUNNY_NOSE], desciption: 'Fiebre, tos y mocos', notes: '38,1ºC por la tarde con tos seca', timestamp: d('2026-12-09', '18:30') },
       { childId: martinaN.id, tag: [TagCondition.RASH], notes: 'Pequeñas manchas en las mejillas, sin picor', timestamp: d('2026-10-20', '12:00') },
+      { childId: martinaN.id, tag: [TagCondition.STOMACHACHE, TagCondition.LOSS_OF_APPETITE], desciption: 'Dolor de barriga', notes: 'Molestias leves después de comer', timestamp: d('2026-12-17', '14:30') },
     ],
   });
 
@@ -1582,6 +1589,30 @@ async function main() {
       diseaseId: sobrepesoHugo.id,
     },
   });
+  await prisma.medicine.create({
+    data: {
+      name: 'Jarabe para la tos infantil',
+      dosage: '5 ml',
+      intervalHours: 8,
+      startDate: d('2026-12-01', '09:00'),
+      endDate: d('2026-12-09', '21:00'),
+      instructions: 'Dar después de las comidas para aliviar la tos',
+      notification: true,
+      childId: hugoN.id,
+    },
+  });
+  await prisma.medicine.create({
+    data: {
+      name: 'Gotas digestivas (dolor de barriga)',
+      dosage: '5 ml',
+      intervalHours: 12,
+      startDate: d('2026-12-17', '09:00'),
+      endDate: d('2026-12-21', '21:00'),
+      instructions: 'Administrar mañana y noche antes de las comidas',
+      notification: true,
+      childId: martinaN.id,
+    },
+  });
 
   // 7E.3 Calendario: todos los tipos de evento, muy cargado en diciembre (17 de diciembre = feria)
   const feriaLeo = await prisma.event.create({
@@ -1661,7 +1692,9 @@ async function main() {
       ev(hugoN.id, 'Endocrino infantil: valoración de peso', '2026-12-06', EventType.MEDICAL_APPOINTMENT, { hora: '09:30', description: 'Seguimiento del sobrepeso', notification: true }),
       ev(hugoN.id, 'Antitérmico (si hay fiebre)', '2026-12-09', EventType.MEDICINE, { hora: '20:00' }),
       ev(hugoN.id, 'Clase de natación', '2026-12-12', EventType.GENERAL, { hora: '17:00' }),
+      ev(hugoN.id, 'Excursión del cole', '2026-12-18', EventType.GENERAL, { hora: '09:30', description: 'Excursión de Navidad del colegio. Llevar almuerzo y abrigo', notification: true }),
       ev(hugoN.id, 'Gripe 2026-2027', '2026-12-20', EventType.VACCINE, { hora: '10:00' }),
+      ev(hugoN.id, 'Función del cole', '2026-12-21', EventType.GENERAL, { hora: '17:30', description: 'Función navideña del colegio de Hugo. Llevar disfraz', notification: true }),
       ev(hugoN.id, 'Belén viviente', '2026-12-23', EventType.GENERAL, { hora: '18:00' }),
       ev(hugoN.id, 'Suero oral (si hay diarrea)', '2026-12-30', EventType.MEDICINE, { hora: '10:00' }),
       ev(hugoN.id, 'Logopedia', '2027-01-14', EventType.MEDICAL_APPOINTMENT, { hora: '16:30' }),
