@@ -333,7 +333,15 @@ export default function AdminPanelScreen() {
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {/* key={tab}: cada pestaña monta su propia fila de filtros. Si se reutilizara, conservaría el
+            desplazamiento de la anterior (p. ej. hilos al máximo a la derecha) y, al ser más corta,
+            la fila de reportes/usuarios aparecería desplazada o vacía hasta tocarla. */}
+        <ScrollView
+          key={tab}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
           {filters.map((filter) => {
             const active = activeFilter === filter.value;
             return (
