@@ -1,0 +1,25 @@
+# Blueprint de Render: despliega el backend NestJS en el plan gratuito.
+# La base de datos NO está aquí: se usa Neon (Postgres gratis que no caduca).
+# Ver DESPLIEGUE.md para los pasos.
+services:
+  - type: web
+    name: pinmaternidad-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: npm run build:deploy
+    startCommand: npm run start:deploy
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: DEMO_RESET_KEY
+        sync: false
